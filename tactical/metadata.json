@@ -1,0 +1,6 @@
+{
+  "name": "Tactical Operative 3D Studio",
+  "description": "High-detail procedural Three.js 3D character showcase and tactical gear inspector featuring multi-part articulated operatives.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
