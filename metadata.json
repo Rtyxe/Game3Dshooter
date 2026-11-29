@@ -1,6 +1,6 @@
 {
-  "name": "Mirage Sector — Tactical 3D FPS Map",
-  "description": "Procedural Three.js desert tactical FPS arena with A/B bomb sites, Mid, Apartments, Sewers, vehicles, PBR lighting, and tactical minimap.",
+  "name": "Kalashnikov Armory 3D",
+  "description": "Интерактивный 3D-арсенал игровых моделей серии АК (АК-47, АК-12, АК-15, АК-200, AKR) в едином стиле средне-высокого качества с экспортом в GLB.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
