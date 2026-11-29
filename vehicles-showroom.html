@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vehicles Showroom — Mirage Sector 3D Studio</title>
+    <meta
+      name="description"
+      content="Interactive Three.js procedural vehicle inspection showroom for cars, transit bus, cracked glass, and heavy trucks."
+    />
+  </head>
+  <body class="bg-[#141311] text-[#F2E5CE] overflow-hidden select-none">
+    <div id="showroom-viewport" data-testid="showroom-viewport" class="fixed inset-0 h-screen w-screen"></div>
+
+    <!-- Top-Left Minimal Spec & Navigation Badge -->
+    <header class="pointer-events-none fixed top-4 left-4 z-20 flex flex-col gap-2">
+      <div class="pointer-events-auto flex items-center gap-3 rounded border border-[#D4B483]/30 bg-[#171512]/92 px-3.5 py-2 shadow-xl">
+        <a
+          href="/"
+          class="rounded-xs border border-[#D4B483]/35 bg-[#24201A] px-2.5 py-1 text-xs font-semibold tracking-wide text-[#D4B483] hover:bg-[#332C22] whitespace-nowrap"
+        >
+          ← MAP
+        </a>
+        <div class="h-5 w-px bg-[#D4B483]/20"></div>
+        <div>
+          <h1 class="text-sm font-extrabold tracking-widest text-[#F2E5CE]">VEHICLES SHOWROOM</h1>
+          <p id="spec-line" data-testid="spec-line" class="font-mono text-[11px] text-[#C9A56B] tabular-nums">
+            SEDAN · INTACT · 0 tris
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Collapsible Bottom Control Dock -->
+    <div class="pointer-events-none fixed bottom-3 left-1/2 z-20 flex w-[min(1180px,97vw)] -translate-x-1/2 flex-col items-center">
+      <button
+        id="toggle-dock-btn"
+        type="button"
+        aria-expanded="true"
+        class="pointer-events-auto rounded-t border border-b-0 border-[#D4B483]/30 bg-[#171512]/94 px-3.5 py-1 text-[11px] font-semibold tracking-wider text-[#C9A56B] hover:text-[#F2E5CE]"
+      >
+        ▾ Hide Controls [H]
+      </button>
+
+      <div
+        id="control-dock"
+        class="pointer-events-auto w-full rounded border border-[#D4B483]/35 bg-[#171512]/94 p-2.5 shadow-2xl transition-transform duration-200"
+      >
+        <!-- Row 1: Vehicles & Camera View Modes -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#D4B483]/15 pb-2">
+          <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Vehicle Model">
+            <span class="mr-1 text-[10px] font-bold tracking-wider text-[#C9A56B]">МОДЕЛЬ</span>
+            <button type="button" data-model="sedan" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Sedan</button>
+            <button type="button" data-model="hatchback" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Hatchback</button>
+            <button type="button" data-model="wagon" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Wagon</button>
+            <button type="button" data-model="pickup" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Pickup</button>
+            <button type="button" data-model="jeep" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Jeep</button>
+            <button type="button" data-model="minivan" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Minivan</button>
+            <button type="button" data-model="bus" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Bus</button>
+            <span class="mx-0.5 h-3.5 w-px bg-[#D4B483]/25"></span>
+            <button type="button" data-model="tanker" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Tanker</button>
+            <button type="button" data-model="cargo" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Cargo</button>
+            <button type="button" data-model="dump" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Dump</button>
+            <button type="button" data-model="flatbed" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Flatbed</button>
+            <button type="button" data-model="military" class="model-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Military</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <button
+              id="view-turntable-btn"
+              type="button"
+              class="rounded-xs border border-[#D4B483]/35 px-2 py-1 text-[11px] font-semibold"
+            >
+              Подиум
+            </button>
+            <button
+              id="view-lineup-btn"
+              type="button"
+              class="rounded-xs border border-[#D4B483]/35 px-2 py-1 text-[11px] font-semibold"
+            >
+              Все в ряд
+            </button>
+            <button
+              id="spin-btn"
+              type="button"
+              class="rounded-xs border border-[#D4B483]/35 px-2 py-1 text-[11px] font-semibold"
+            >
+              Вращение: ВКЛ
+            </button>
+            <button
+              id="lights-btn"
+              type="button"
+              class="rounded-xs border border-[#D4B483]/35 px-2 py-1 text-[11px] font-semibold"
+            >
+              Фары: ВЫКЛ
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 2: Condition & Camera Focus Presets -->
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#D4B483]/15 pb-2">
+          <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Vehicle Condition">
+            <span class="mr-1 text-[10px] font-bold tracking-wider text-[#C9A56B]">СОСТОЯНИЕ</span>
+            <button type="button" data-cond="intact" class="cond-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Целая</button>
+            <button type="button" data-cond="rusty" class="cond-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Ржавая</button>
+            <button type="button" data-cond="wrecked" class="cond-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Разбитая</button>
+            <button type="button" data-cond="shot" class="cond-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Обстреляна</button>
+            <button type="button" data-cond="burned" class="cond-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Сожжённая</button>
+            <button type="button" data-cond="on_blocks" class="cond-btn rounded-xs px-2 py-1 text-[11px] font-semibold">На блоках</button>
+            <button type="button" data-cond="overturned" class="cond-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Перевёрнутая</button>
+            <button type="button" data-cond="open_door" class="cond-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Откр. дверь</button>
+          </div>
+
+          <!-- Close-Up Inspection Focus Buttons -->
+          <div class="flex flex-wrap items-center gap-1" role="group" aria-label="Camera Focus">
+            <span class="mr-1 text-[10px] font-bold tracking-wider text-[#C9A56B]">РАКУРС</span>
+            <button type="button" data-focus="overview" class="focus-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Общий</button>
+            <button type="button" data-focus="wheel" class="focus-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Колесо</button>
+            <button type="button" data-focus="glass" class="focus-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Стекло</button>
+            <button type="button" data-focus="cab" class="focus-btn rounded-xs px-2 py-1 text-[11px] font-semibold">Кабина</button>
+          </div>
+        </div>
+
+        <!-- Row 3: Wear, Dust, Glass Hits, Crack Seed & Paint Swatches -->
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3.5">
+            <label class="flex items-center gap-1.5 text-xs text-[#E6D5B8]">
+              <span class="text-[10px] font-bold tracking-wider text-[#C9A56B]">ИЗНОС</span>
+              <input id="wear-slider" type="range" min="0" max="1" step="0.05" value="0.2" class="w-20 accent-[#D9482B]" />
+              <span id="wear-val" class="w-7 font-mono text-[11px] tabular-nums">0.20</span>
+            </label>
+
+            <label class="flex items-center gap-1.5 text-xs text-[#E6D5B8]">
+              <span class="text-[10px] font-bold tracking-wider text-[#C9A56B]">ПЫЛЬ</span>
+              <input id="dust-slider" type="range" min="0" max="1" step="0.05" value="0.25" class="w-20 accent-[#D4B483]" />
+              <span id="dust-val" class="w-7 font-mono text-[11px] tabular-nums">0.25</span>
+            </label>
+
+            <label class="flex items-center gap-1.5 text-xs text-[#E6D5B8]">
+              <span class="text-[10px] font-bold tracking-wider text-[#C9A56B]">ПОПАДАНИЯ</span>
+              <input id="impacts-slider" type="range" min="0" max="6" step="1" value="0" class="w-20 accent-[#58A6D8]" />
+              <span id="impacts-val" class="w-4 font-mono text-[11px] tabular-nums">0</span>
+            </label>
+
+            <button
+              id="seed-btn"
+              type="button"
+              class="rounded-xs border border-[#D4B483]/35 bg-[#24201A] px-2 py-0.5 font-mono text-[11px] text-[#E6D5B8] hover:bg-[#332C22]"
+            >
+              Seed: #101
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5" role="group" aria-label="Paint Color">
+            <span class="mr-0.5 text-[10px] font-bold tracking-wider text-[#C9A56B]">ЦВЕТ</span>
+            <button type="button" data-color="#3A6588" aria-label="Faded Blue" class="swatch-btn h-5 w-5 rounded-full border border-white/40 bg-[#3A6588]"></button>
+            <button type="button" data-color="#9A4332" aria-label="Oxide Red" class="swatch-btn h-5 w-5 rounded-full border border-white/40 bg-[#9A4332]"></button>
+            <button type="button" data-color="#4E5B42" aria-label="Olive Drab" class="swatch-btn h-5 w-5 rounded-full border border-white/40 bg-[#4E5B42]"></button>
+            <button type="button" data-color="#DDD7C8" aria-label="Desert White" class="swatch-btn h-5 w-5 rounded-full border border-white/40 bg-[#DDD7C8]"></button>
+            <button type="button" data-color="#4A5258" aria-label="Charcoal Gray" class="swatch-btn h-5 w-5 rounded-full border border-white/40 bg-[#4A5258]"></button>
+            <button type="button" data-color="#D69B33" aria-label="Transit Yellow" class="swatch-btn h-5 w-5 rounded-full border border-white/40 bg-[#D69B33]"></button>
+            <button type="button" data-color="#A6542E" aria-label="Rust Orange" class="swatch-btn h-5 w-5 rounded-full border border-white/40 bg-[#A6542E]"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/showroom/showroom.ts"></script>
+  </body>
+</html>
