@@ -294,7 +294,7 @@ function createPaintPBRMaps({
   maxAniso,
   isSoftwareGl = false,
 }) {
-  const size = isSoftwareGl ? 256 : 1024;
+  const size = isSoftwareGl ? 256 : 512;
   const [c, ctx] = makeCanvas(size, size);
   const [rc, rCtx] = makeCanvas(size, size);
   const [mc, mCtx] = makeCanvas(size, size);
@@ -682,13 +682,14 @@ function createContactShadowTexture() {
  * @param {boolean} [isSoftwareGl=false]
  */
 export function getSharedVehicleMaterials(renderer = null, isSoftwareGl = false, options = {}) {
-  const { enableTransmission = true } = options;
+  const { enableTransmission = true, enableClearcoat = false } = options;
   const cacheKey = renderer || sharedPoolByRenderer;
   const existing = sharedPoolByRenderer.get(cacheKey);
   if (
     existing &&
     existing.isSoftwareGl === isSoftwareGl &&
-    existing.enableTransmission === enableTransmission
+    existing.enableTransmission === enableTransmission &&
+    existing.enableClearcoat === enableClearcoat
   ) {
     return existing;
   }
@@ -758,12 +759,18 @@ export function getSharedVehicleMaterials(renderer = null, isSoftwareGl = false,
     metalness: 0.96,
   });
 
-  const mirrorGlassMat = new THREE.MeshPhysicalMaterial({
-    color: '#DCE5E9',
-    roughness: 0.03,
-    metalness: 0.98,
-    clearcoat: isSoftwareGl ? 0.0 : 1.0,
-  });
+  const mirrorGlassMat = enableClearcoat && !isSoftwareGl
+    ? new THREE.MeshPhysicalMaterial({
+        color: '#DCE5E9',
+        roughness: 0.03,
+        metalness: 0.98,
+        clearcoat: 1.0,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: '#DCE5E9',
+        roughness: 0.04,
+        metalness: 0.96,
+      });
 
   const trimPlasticMat = new THREE.MeshStandardMaterial({
     color: '#1D1E21',
@@ -884,23 +891,34 @@ export function getSharedVehicleMaterials(renderer = null, isSoftwareGl = false,
 
   // Base intact/legacy glass slots kept for compatibility with bus.js or fallbacks
   const useTransmission = !isSoftwareGl && enableTransmission;
-  const glassIntactMat = new THREE.MeshPhysicalMaterial({
-    color: '#CBE2DD',
-    metalness: 0.12,
-    roughness: 0.04,
-    envMapIntensity: 1.35,
-    transmission: useTransmission ? 0.88 : 0,
-    transparent: true,
-    opacity: useTransmission ? 1.0 : 0.38,
-    ior: 1.5,
-    thickness: useTransmission ? 0.01 : 0,
-    attenuationColor: new THREE.Color('#B5DBD0'),
-    attenuationDistance: 0.45,
-    clearcoat: isSoftwareGl ? 0.0 : 1.0,
-    clearcoatRoughness: 0.04,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
+  const glassIntactMat = useTransmission || (enableClearcoat && !isSoftwareGl)
+    ? new THREE.MeshPhysicalMaterial({
+        color: '#CBE2DD',
+        metalness: 0.12,
+        roughness: 0.04,
+        envMapIntensity: 1.35,
+        transmission: useTransmission ? 0.88 : 0,
+        transparent: true,
+        opacity: useTransmission ? 1.0 : 0.38,
+        ior: 1.5,
+        thickness: useTransmission ? 0.01 : 0,
+        attenuationColor: new THREE.Color('#B5DBD0'),
+        attenuationDistance: 0.45,
+        clearcoat: enableClearcoat && !isSoftwareGl ? 1.0 : 0.0,
+        clearcoatRoughness: 0.04,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: '#CBE2DD',
+        metalness: 0.18,
+        roughness: 0.08,
+        envMapIntensity: 1.35,
+        transparent: true,
+        opacity: 0.38,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
 
   const glassCrackedMat = glassIntactMat;
   const glassShotMat = glassIntactMat;
@@ -910,6 +928,7 @@ export function getSharedVehicleMaterials(renderer = null, isSoftwareGl = false,
   const pool = {
     isSoftwareGl,
     enableTransmission,
+    enableClearcoat,
     maxAniso,
     microGrainMap: micro.map,
     microBumpMap: micro.bumpMap,
@@ -1004,7 +1023,8 @@ export function createPaintMaterial(options, sharedPool) {
     isSoftwareGl: sharedPool.isSoftwareGl,
   });
 
-  const mat = new THREE.MeshPhysicalMaterial({
+  const useClearcoat = Boolean(sharedPool.enableClearcoat) && !isOldOrRusty && !sharedPool.isSoftwareGl;
+  const commonPaintOpts = {
     color: maps.map ? 0xffffff : new THREE.Color(color),
     map: maps.map,
     normalMap: maps.normalMap,
@@ -1015,9 +1035,14 @@ export function createPaintMaterial(options, sharedPool) {
     aoMapIntensity: 0.72,
     metalness: isBurned ? 0.15 : isOldOrRusty ? 0.25 : 0.55,
     roughness: isBurned ? 0.92 : isOldOrRusty ? 0.68 : 0.36,
-    clearcoat: isOldOrRusty || sharedPool.isSoftwareGl ? 0.0 : Math.max(0.15, 0.75 * (1 - effWear * 0.65)),
-    clearcoatRoughness: 0.18 + effWear * 0.32,
-  });
+  };
+  const mat = useClearcoat
+    ? new THREE.MeshPhysicalMaterial({
+        ...commonPaintOpts,
+        clearcoat: Math.max(0.15, 0.75 * (1 - effWear * 0.65)),
+        clearcoatRoughness: 0.18 + effWear * 0.32,
+      })
+    : new THREE.MeshStandardMaterial(commonPaintOpts);
 
   applyWorldDustShader(mat, { dust, dustMaxY, dustColor: '#C8A978' });
 

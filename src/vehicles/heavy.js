@@ -60,24 +60,24 @@ function createIBeamRailGeometry(length, height = 0.24, flangeW = 0.085, webT = 
 /**
  * Generates an elliptical domed cylinder (for fuel tanker vessels with dished end caps).
  */
-function createEllipticalTankGeometry(radiusY, radiusX, length, segs = 28) {
+function createEllipticalTankGeometry(radiusY, radiusX, length, segs = 18) {
   const halfBody = length * 0.41;
   const capDepth = length * 0.09;
   const pts = [];
 
   // Rear dished cap
-  for (let i = 0; i <= 5; i++) {
-    const t = i / 5;
+  for (let i = 0; i <= 3; i++) {
+    const t = i / 3;
     const ang = t * (Math.PI * 0.5);
     pts.push(new THREE.Vector2(Math.sin(ang) * radiusY, -halfBody - Math.cos(ang) * capDepth));
   }
-  // Cylindrical waist with intermediate rings for smooth shading
-  for (let i = 0; i <= 5; i++) {
-    pts.push(new THREE.Vector2(radiusY, THREE.MathUtils.lerp(-halfBody, halfBody, i / 5)));
+  // Cylindrical waist
+  for (let i = 0; i <= 2; i++) {
+    pts.push(new THREE.Vector2(radiusY, THREE.MathUtils.lerp(-halfBody, halfBody, i / 2)));
   }
   // Front dished cap
-  for (let i = 1; i <= 5; i++) {
-    const t = i / 5;
+  for (let i = 1; i <= 3; i++) {
+    const t = i / 3;
     const ang = (1 - t) * (Math.PI * 0.5);
     pts.push(new THREE.Vector2(Math.sin(ang) * radiusY, halfBody + Math.cos(ang) * capDepth));
   }
@@ -166,7 +166,7 @@ export function createHeavyChassis(axles = 3, wheelbase = 4.6, options = {}) {
   const rearCross = new THREE.BoxGeometry(width * 0.88, 0.18, 0.12);
   rearCross.translate(0, wheelR * 0.92, halfL - 0.12);
   chassisGeos.push(rearCross);
-  const pintle = new THREE.TorusGeometry(0.065, 0.022, 6, 12);
+  const pintle = new THREE.TorusGeometry(0.065, 0.022, 4, 10);
   pintle.rotateY(Math.PI / 2);
   pintle.translate(0, railCenterY - 0.04, halfL - 0.02);
   chassisGeos.push(pintle);
@@ -177,20 +177,20 @@ export function createHeavyChassis(axles = 3, wheelbase = 4.6, options = {}) {
     const isFront = aIdx === 0;
     const axleY = wheelR;
 
-    const beam = new THREE.CylinderGeometry(isFront ? 0.055 : 0.075, isFront ? 0.055 : 0.075, width * 0.78, 10);
+    const beam = new THREE.CylinderGeometry(isFront ? 0.055 : 0.075, isFront ? 0.055 : 0.075, width * 0.78, 8);
     beam.rotateZ(Math.PI / 2);
     beam.translate(0, axleY, az);
     chassisGeos.push(beam);
 
     if (!isFront) {
-      const diff = new THREE.SphereGeometry(0.21, 10, 8);
+      const diff = new THREE.SphereGeometry(0.21, 8, 6);
       diff.scale(1.0, 0.95, 1.25);
       diff.translate(0, axleY, az);
       chassisGeos.push(diff);
 
       // Air brake booster chambers on rear axles
       for (const s of [-1, 1]) {
-        const chamber = new THREE.CylinderGeometry(0.085, 0.085, 0.15, 10);
+        const chamber = new THREE.CylinderGeometry(0.085, 0.085, 0.15, 8);
         chamber.rotateX(Math.PI / 2);
         chamber.translate(s * (frameHalfW + 0.18), axleY + 0.14, az - 0.14);
         steelGeos.push(chamber);
@@ -200,11 +200,11 @@ export function createHeavyChassis(axles = 3, wheelbase = 4.6, options = {}) {
     // Multi-leaf parabolic leaf spring packs on left & right frame rails
     for (const s of [-1, 1]) {
       const sx = s * frameHalfW;
-      const leafCount = isFront ? 5 : 7;
+      const leafCount = isFront ? 3 : 4;
       for (let l = 0; l < leafCount; l++) {
-        const leafLen = (isFront ? 1.15 : 1.28) - l * 0.12;
-        const leaf = new THREE.BoxGeometry(0.085, 0.014, leafLen);
-        leaf.translate(sx, axleY + 0.11 + l * 0.017, az);
+        const leafLen = (isFront ? 1.15 : 1.28) - l * 0.18;
+        const leaf = new THREE.BoxGeometry(0.085, 0.018, leafLen);
+        leaf.translate(sx, axleY + 0.11 + l * 0.022, az);
         springGeos.push(leaf);
       }
       // Two vertical U-bolts + spring hanger brackets
@@ -219,7 +219,7 @@ export function createHeavyChassis(axles = 3, wheelbase = 4.6, options = {}) {
         chassisGeos.push(hanger);
       }
       // Telescopic shock absorber
-      const shock = new THREE.CylinderGeometry(0.026, 0.032, 0.34, 8);
+      const shock = new THREE.CylinderGeometry(0.026, 0.032, 0.34, 6);
       shock.rotateX(0.22);
       shock.translate(sx - s * 0.11, axleY + 0.22, az + 0.16);
       brassGeos.push(shock);
@@ -229,7 +229,7 @@ export function createHeavyChassis(axles = 3, wheelbase = 4.6, options = {}) {
   // Longitudinal driveshaft + universal joints + transfer case
   const lastRearZ = rearAxleZs[rearAxleZs.length - 1];
   const shaftStartZ = frontAxleZ + 0.85;
-  const mainShaft = new THREE.CylinderGeometry(0.052, 0.052, Math.max(1.2, lastRearZ - shaftStartZ), 8);
+  const mainShaft = new THREE.CylinderGeometry(0.052, 0.052, Math.max(1.2, lastRearZ - shaftStartZ), 6);
   mainShaft.rotateX(Math.PI / 2);
   mainShaft.translate(0, wheelR + 0.08, (shaftStartZ + lastRearZ) * 0.5);
   steelGeos.push(mainShaft);
@@ -242,16 +242,16 @@ export function createHeavyChassis(axles = 3, wheelbase = 4.6, options = {}) {
   // 3. Saddle Fuel Tanks with Straps, Air Reservoirs, Battery Box, Toolbox, Wheel Chocks & Spare Wheel
   const midChasZ = (frontAxleZ + rearAxleZs[0]) * 0.5 + 0.15;
   // Left cylinder diesel tank + brushed aluminum mounting bands
-  const fuelTankL = new THREE.CylinderGeometry(0.27, 0.27, 1.38, 14);
+  const fuelTankL = new THREE.CylinderGeometry(0.27, 0.27, 1.38, 10);
   fuelTankL.rotateX(Math.PI / 2);
   fuelTankL.translate(-(frameHalfW + 0.35), railCenterY - 0.08, midChasZ);
   steelGeos.push(fuelTankL);
   for (const sz of [-0.42, 0.42]) {
-    const strap = new THREE.TorusGeometry(0.28, 0.014, 6, 16);
+    const strap = new THREE.TorusGeometry(0.28, 0.014, 4, 10);
     strap.translate(-(frameHalfW + 0.35), railCenterY - 0.08, midChasZ + sz);
     chassisGeos.push(strap);
   }
-  const fillerCap = new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10);
+  const fillerCap = new THREE.CylinderGeometry(0.055, 0.055, 0.04, 8);
   fillerCap.translate(-(frameHalfW + 0.35), railCenterY + 0.2, midChasZ - 0.38);
   steelGeos.push(fillerCap);
 
@@ -260,10 +260,10 @@ export function createHeavyChassis(axles = 3, wheelbase = 4.6, options = {}) {
   batBox.translate(frameHalfW + 0.28, railCenterY - 0.08, midChasZ - 0.38);
   chassisGeos.push(batBox);
 
-  const airTank1 = new THREE.CylinderGeometry(0.11, 0.11, 0.68, 10);
+  const airTank1 = new THREE.CylinderGeometry(0.11, 0.11, 0.68, 8);
   airTank1.rotateX(Math.PI / 2);
   airTank1.translate(frameHalfW + 0.26, railCenterY - 0.14, midChasZ + 0.32);
-  const airTank2 = new THREE.CylinderGeometry(0.11, 0.11, 0.68, 10);
+  const airTank2 = new THREE.CylinderGeometry(0.11, 0.11, 0.68, 8);
   airTank2.rotateX(Math.PI / 2);
   airTank2.translate(frameHalfW + 0.26, railCenterY + 0.08, midChasZ + 0.32);
   steelGeos.push(airTank1, airTank2);
@@ -280,6 +280,7 @@ export function createHeavyChassis(axles = 3, wheelbase = 4.6, options = {}) {
     materials,
     includeBrake: false,
     includeTreadBlocks: false,
+    detail: 'lod1',
   });
   spareWheel.rotation.z = Math.PI / 2;
   spareWheel.position.set(0, railCenterY - 0.15, midChasZ + 0.1);
@@ -325,8 +326,9 @@ export function createHeavyChassis(axles = 3, wheelbase = 4.6, options = {}) {
         rimOnly,
         materials,
         includeBrake: false,
-        includeTreadBlocks: isMilitary ? includeTreadBlocks : false,
+        includeTreadBlocks: false,
         isDualInner: true,
+        detail: 'lod1',
       });
       inner.position.set(s * (width * 0.5 - wheelW * 1.48), wheelR, rz);
 
@@ -429,7 +431,7 @@ function buildHeavyCab({
   else steelGeos.push(bumper);
 
   for (const s of [-1, 1]) {
-    const shackle = new THREE.TorusGeometry(0.055, 0.018, 6, 10);
+    const shackle = new THREE.TorusGeometry(0.055, 0.018, 4, 8);
     shackle.rotateY(Math.PI / 2);
     shackle.translate(s * 0.42, bumperY - 0.02, cabFrontZ - 0.16);
     steelGeos.push(shackle);
@@ -451,7 +453,7 @@ function buildHeavyCab({
   if (!isCabover) {
     const noseW = cabW * 0.62;
     const noseH = beltY - floorY + 0.04;
-    const hoodGeo = new THREE.BoxGeometry(noseW, noseH, hoodLen, 4, 2, 4);
+    const hoodGeo = new THREE.BoxGeometry(noseW, noseH, hoodLen, 3, 1, 2);
     const hPos = hoodGeo.attributes.position;
     for (let i = 0; i < hPos.count; i++) {
       let x = hPos.getX(i);
@@ -494,11 +496,8 @@ function buildHeavyCab({
 
       const fGeo = new THREE.ExtrudeGeometry(fShape, {
         depth: fDepth,
-        bevelEnabled: true,
-        bevelSegments: 2,
-        bevelSize: 0.02,
-        bevelThickness: 0.02,
-        curveSegments: 14,
+        bevelEnabled: false,
+        curveSegments: 6,
       });
       fGeo.rotateY(-Math.PI / 2);
       fGeo.translate(fDepth * 0.5, 0, 0);
@@ -583,7 +582,7 @@ function buildHeavyCab({
   // Rounded Cab Roof + External Sun Visor + Amber Clearance Lights
   const roofW = cabW - 0.14;
   const roofLen = cabBackZ - windTopZ + 0.08;
-  const cabRoof = new THREE.BoxGeometry(roofW, 0.1, roofLen, 4, 1, 2);
+  const cabRoof = new THREE.BoxGeometry(roofW, 0.1, roofLen, 3, 1, 1);
   const rPos = cabRoof.attributes.position;
   for (let i = 0; i < rPos.count; i++) {
     const rx = rPos.getX(i);
@@ -610,7 +609,7 @@ function buildHeavyCab({
     // Angled A-pillar
     const aDir = new THREE.Vector3(xTop - xBot, cabTopY - beltY, windTopZ - windBotZ);
     const aLen = aDir.length();
-    const aPillar = new THREE.CylinderGeometry(0.032, 0.036, aLen, 8);
+    const aPillar = new THREE.CylinderGeometry(0.032, 0.036, aLen, 6);
     const aMid = new THREE.Vector3((xBot + xTop) * 0.5, (beltY + cabTopY) * 0.5, (windBotZ + windTopZ) * 0.5);
     const aQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), aDir.normalize());
     aPillar.applyMatrix4(new THREE.Matrix4().compose(aMid, aQuat, new THREE.Vector3(1, 1, 1)));
@@ -636,15 +635,15 @@ function buildHeavyCab({
     rubberGeos.push(doorSeal);
 
     // Dual West-Coast Truck Mirrors (main rectangular + round convex lower spotter) on tubular C-brackets
-    const mArmTop = new THREE.CylinderGeometry(0.012, 0.012, 0.28, 6);
+    const mArmTop = new THREE.CylinderGeometry(0.012, 0.012, 0.28, 5);
     mArmTop.rotateZ(Math.PI / 2);
     mArmTop.translate(s * (cabHalfW + 0.12), cabTopY - 0.14, windBotZ + 0.12);
-    const mArmBot = new THREE.CylinderGeometry(0.012, 0.012, 0.28, 6);
+    const mArmBot = new THREE.CylinderGeometry(0.012, 0.012, 0.28, 5);
     mArmBot.rotateZ(Math.PI / 2);
     mArmBot.translate(s * (cabHalfW + 0.12), beltY + 0.08, windBotZ + 0.12);
     const mMain = new THREE.BoxGeometry(0.045, 0.34, 0.15);
     mMain.translate(s * (cabHalfW + 0.24), beltY + 0.34, windBotZ + 0.12);
-    const mSpot = new THREE.CylinderGeometry(0.07, 0.07, 0.035, 10);
+    const mSpot = new THREE.CylinderGeometry(0.07, 0.07, 0.035, 8);
     mSpot.rotateX(Math.PI / 2);
     mSpot.translate(s * (cabHalfW + 0.24), beltY + 0.12, windBotZ + 0.12);
     if (isMilitary) trimGeos.push(mArmTop, mArmBot, mMain, mSpot);
@@ -691,21 +690,21 @@ function buildHeavyCab({
   // 4. Twin Vertical Exhaust Stacks with Perforated Heat Shields + Air Cleaner Snorkel + Air Horns
   for (const s of [-1, 1]) {
     if (s === -1 || !isMilitary) {
-      const stack = new THREE.CylinderGeometry(0.052, 0.052, cabTopY - floorY + 0.65, 10);
+      const stack = new THREE.CylinderGeometry(0.052, 0.052, cabTopY - floorY + 0.65, 8);
       stack.translate(s * (cabHalfW + 0.05), (cabTopY + floorY) * 0.5 + 0.25, cabBackZ - 0.08);
       // Curved top flap/tip
-      const tip = new THREE.CylinderGeometry(0.056, 0.052, 0.22, 10);
+      const tip = new THREE.CylinderGeometry(0.056, 0.052, 0.22, 8);
       tip.rotateX(-0.28);
       tip.translate(s * (cabHalfW + 0.05), cabTopY + 0.62, cabBackZ - 0.04);
       // Heat shield sleeve
-      const shield = new THREE.CylinderGeometry(0.072, 0.072, 1.05, 10, 1, true, -Math.PI * 0.6, Math.PI * 1.2);
+      const shield = new THREE.CylinderGeometry(0.072, 0.072, 1.05, 8, 1, true, -Math.PI * 0.6, Math.PI * 1.2);
       shield.translate(s * (cabHalfW + 0.05), beltY + 0.18, cabBackZ - 0.08);
       if (isMilitary) trimGeos.push(stack, tip, shield);
       else chromeGeos.push(stack, tip, shield);
     }
 
     // Roof twin air horns
-    const horn = new THREE.CylinderGeometry(0.042, 0.018, 0.44, 10);
+    const horn = new THREE.CylinderGeometry(0.042, 0.018, 0.44, 8);
     horn.rotateX(Math.PI / 2);
     horn.translate(s * 0.42, cabTopY + 0.09, windTopZ + 0.28);
     if (isMilitary) trimGeos.push(horn);
@@ -713,14 +712,14 @@ function buildHeavyCab({
   }
 
   // Right-side cylindrical air cleaner canister + snorkel pipe
-  const airCan = new THREE.CylinderGeometry(0.14, 0.14, 0.48, 12);
+  const airCan = new THREE.CylinderGeometry(0.14, 0.14, 0.48, 8);
   airCan.translate(cabHalfW - 0.04, beltY - 0.16, windBotZ - 0.16);
-  const snorkel = new THREE.CylinderGeometry(0.044, 0.044, cabTopY - beltY + 0.35, 8);
+  const snorkel = new THREE.CylinderGeometry(0.044, 0.044, cabTopY - beltY + 0.35, 6);
   snorkel.translate(cabHalfW + 0.03, beltY + 0.42, windBotZ - 0.12);
   trimGeos.push(airCan, snorkel);
 
   // Whip antenna
-  const antenna = new THREE.CylinderGeometry(0.004, 0.008, 1.05, 6);
+  const antenna = new THREE.CylinderGeometry(0.004, 0.008, 1.05, 5);
   antenna.translate(-cabHalfW + 0.05, cabTopY + 0.52, cabBackZ - 0.16);
   trimGeos.push(antenna);
 
@@ -731,7 +730,7 @@ function buildHeavyCab({
         chassis.wheelR * 1.18,
         chassis.wheelR * 1.18,
         chassis.wheelW * 2.15,
-        14,
+        10,
         1,
         true,
         0,
@@ -793,13 +792,13 @@ function buildHeavyCab({
   dash.translate(0, floorY + 0.66, windBotZ + 0.22);
   intDark.push(dash);
 
-  const swCol = new THREE.CylinderGeometry(0.03, 0.03, 0.36, 8);
+  const swCol = new THREE.CylinderGeometry(0.03, 0.03, 0.36, 6);
   swCol.rotateX(0.42);
   swCol.translate(-cabHalfW * 0.46, floorY + 0.72, windBotZ + 0.38);
-  const swRing = new THREE.TorusGeometry(0.21, 0.022, 8, 18);
+  const swRing = new THREE.TorusGeometry(0.21, 0.022, 5, 10);
   swRing.rotateX(0.42);
   swRing.translate(-cabHalfW * 0.46, floorY + 0.88, windBotZ + 0.46);
-  const shiftStick = new THREE.CylinderGeometry(0.014, 0.018, 0.45, 6);
+  const shiftStick = new THREE.CylinderGeometry(0.014, 0.018, 0.45, 5);
   shiftStick.rotateX(0.15);
   shiftStick.translate(-0.08, floorY + 0.42, windBotZ + 0.56);
   intDark.push(swCol, swRing, shiftStick);
@@ -967,6 +966,7 @@ function assembleHeavyTruck({
         materials,
         includeBrake: false,
         includeTreadBlocks: false,
+        detail: 'lod1',
       });
       lw.position.set(s * (chassis.width * 0.5 - chassis.wheelW * 0.44), chassis.wheelR, az);
       lod1.add(lw);
@@ -1105,7 +1105,7 @@ export function createTankerTruck(options = {}) {
   const tankRadX = 1.15;
   const tankCenterY = chassis.railTopY + tankRadY + 0.12;
 
-  const tankGeo = createEllipticalTankGeometry(tankRadY, tankRadX, tankLen, 32);
+  const tankGeo = createEllipticalTankGeometry(tankRadY, tankRadX, tankLen, 14);
   tankGeo.translate(0, tankCenterY, tankCenterZ);
   const tankMesh = new THREE.Mesh(tankGeo, tankMat);
   tankMesh.castShadow = true;
@@ -1124,7 +1124,7 @@ export function createTankerTruck(options = {}) {
     cradle.translate(0, chassis.railTopY + 0.11, cz);
     steelGeos.push(cradle);
 
-    const band = new THREE.TorusGeometry(tankRadY + 0.018, 0.022, 6, 26);
+    const band = new THREE.TorusGeometry(tankRadY + 0.018, 0.022, 3, 12);
     band.scale(tankRadX / tankRadY, 1, 1);
     band.translate(0, tankCenterY, cz);
     steelGeos.push(band);
@@ -1153,11 +1153,11 @@ export function createTankerTruck(options = {}) {
 
   for (let h = -1; h <= 1; h++) {
     const hz = tankCenterZ + h * (tankLen * 0.26);
-    const coaming = new THREE.CylinderGeometry(0.24, 0.26, 0.14, 14);
+    const coaming = new THREE.CylinderGeometry(0.24, 0.26, 0.14, 8);
     coaming.translate(0, catwalkY + 0.06, hz);
-    const domeLid = new THREE.CylinderGeometry(0.21, 0.24, 0.05, 14);
+    const domeLid = new THREE.CylinderGeometry(0.21, 0.24, 0.05, 8);
     domeLid.translate(0, catwalkY + 0.14, hz);
-    const valve = new THREE.CylinderGeometry(0.036, 0.044, 0.11, 8);
+    const valve = new THREE.CylinderGeometry(0.036, 0.044, 0.11, 6);
     valve.translate(0.14, catwalkY + 0.15, hz);
     chromeGeos.push(coaming, domeLid, valve);
   }
@@ -1185,19 +1185,19 @@ export function createTankerTruck(options = {}) {
   manBox.translate(-(chassis.frameHalfW + 0.36), chassis.railCenterY - 0.04, tankCenterZ + 0.65);
   steelGeos.push(manBox);
   for (let v = 0; v < 3; v++) {
-    const pipe = new THREE.CylinderGeometry(0.04, 0.04, 0.38, 8);
+    const pipe = new THREE.CylinderGeometry(0.04, 0.04, 0.38, 6);
     pipe.rotateZ(Math.PI / 2);
     pipe.translate(-(chassis.frameHalfW + 0.48), chassis.railCenterY - 0.06, tankCenterZ + 0.3 + v * 0.34);
     chromeGeos.push(pipe);
 
-    const wheelValve = new THREE.TorusGeometry(0.055, 0.012, 6, 12);
+    const wheelValve = new THREE.TorusGeometry(0.055, 0.012, 4, 8);
     wheelValve.rotateY(Math.PI / 2);
     wheelValve.translate(-(chassis.frameHalfW + 0.56), chassis.railCenterY + 0.06, tankCenterZ + 0.3 + v * 0.34);
     redGeos.push(wheelValve);
   }
 
   // Fire extinguisher in bracket on left rear frame + static grounding strap
-  const extBody = new THREE.CylinderGeometry(0.075, 0.075, 0.42, 10);
+  const extBody = new THREE.CylinderGeometry(0.075, 0.075, 0.42, 8);
   extBody.translate(-(chassis.frameHalfW + 0.38), chassis.railTopY + 0.2, tankEndZ - 0.3);
   redGeos.push(extBody);
 
@@ -1422,7 +1422,7 @@ export function createDumpTruck(options = {}) {
   bedGeos.push(frontWall, canopy, tailgate);
 
   // Telescopic hydraulic lift ram beneath dump bed
-  const hydRam = new THREE.CylinderGeometry(0.09, 0.11, 1.35, 10);
+  const hydRam = new THREE.CylinderGeometry(0.09, 0.11, 1.35, 8);
   hydRam.rotateX(0.45);
   hydRam.translate(0, chassis.railTopY + 0.28, bedStartZ + 0.45);
   steelGeos.push(hydRam);
@@ -1627,7 +1627,7 @@ export function createMilitaryTruck(options = {}) {
   const tarpGeo = new THREE.ExtrudeGeometry(tarpShape, {
     depth: bedLen - 0.06,
     bevelEnabled: false,
-    curveSegments: 10,
+    curveSegments: 6,
   });
   tarpGeo.translate(0, hoopBaseY, bedStartZ + 0.03);
   tarpGeos.push(tarpGeo);
@@ -1635,7 +1635,7 @@ export function createMilitaryTruck(options = {}) {
   // Canvas front wall & rolled-up rear flap
   const tarpFront = new THREE.BoxGeometry(width - 0.14, hoopH, 0.05);
   tarpFront.translate(0, hoopBaseY + hoopH * 0.5, bedStartZ + 0.05);
-  const rolledFlap = new THREE.CylinderGeometry(0.1, 0.1, width - 0.3, 10);
+  const rolledFlap = new THREE.CylinderGeometry(0.1, 0.1, width - 0.3, 8);
   rolledFlap.rotateZ(Math.PI / 2);
   rolledFlap.translate(0, hoopBaseY + hoopH - 0.12, chassis.halfL - 0.1);
   tarpGeos.push(tarpFront, rolledFlap);

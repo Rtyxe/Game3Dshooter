@@ -309,7 +309,7 @@ export const BUILDINGS: BuildingPartSpec[] = [
     rooftopProps: ['ac', 'antenna'],
   },
   {
-    x: -63, z: -15, w: 6, d: 12, h: 6.5, paletteIndex: 0,
+    x: -67.6, z: -15, w: 5.8, d: 12, h: 6.5, paletteIndex: 0,
     hasParapet: true, hasWindows: true, windowSides: ['E', 'S'], shutterColor: 'wood',
   },
 
@@ -346,7 +346,7 @@ export const BUILDINGS: BuildingPartSpec[] = [
     signText: 'SOUK AL-SHAMS', signSide: 'S',
   },
   {
-    x: -27, z: -12, w: 9, d: 10, h: 13.5, paletteIndex: 2,
+    x: -27, z: -13.5, w: 9, d: 9, h: 3.6, baseY: 10.52, paletteIndex: 2,
     hasParapet: true, hasWindows: true, windowSides: ['S', 'W'], shutterColor: 'wood',
     rooftopProps: ['dish'],
   },
@@ -378,11 +378,11 @@ export const BUILDINGS: BuildingPartSpec[] = [
     hasBalcony: 'S', rooftopProps: ['ac', 'dish', 'antenna'],
   },
   {
-    x: 18, z: -12, w: 8, d: 8, h: 14.2, paletteIndex: 0,
+    x: 18, z: -12, w: 8, d: 8, h: 3.2, baseY: 12.52, paletteIndex: 0,
     hasParapet: true, hasWindows: true, windowSides: ['S', 'E'], shutterColor: 'blue',
   },
 
-  // SW Block (South of Mid, Left of SW Passage; includes upper floor over passable shop)
+  // SW Block (South of Mid, Left of SW Passage; upper floor sits cleanly above passable shop)
   {
     x: -33.5, z: 13.5, w: 19, d: 15, h: 9.5, paletteIndex: 0,
     hasParapet: true, hasWindows: true, windowSides: ['N', 'W', 'E'], shutterColor: 'teal',
@@ -390,7 +390,7 @@ export const BUILDINGS: BuildingPartSpec[] = [
     signText: 'MATJAR 42', signSide: 'N',
   },
   {
-    x: -34, z: 24.5, w: 18, d: 8.5, h: 7.5, paletteIndex: 2,
+    x: -34, z: 24.75, w: 18, d: 7.2, h: 4.2, baseY: 4.48, paletteIndex: 2,
     hasParapet: true, hasWindows: true, windowSides: ['S', 'E'], shutterColor: 'wood',
     rooftopProps: ['tank'],
   },
@@ -402,7 +402,7 @@ export const BUILDINGS: BuildingPartSpec[] = [
     hasAwning: 'N', rooftopProps: ['ac', 'vent', 'antenna'],
   },
   {
-    x: -10, z: 16, w: 10, d: 11, h: 13.0, paletteIndex: 0,
+    x: -10, z: 16, w: 10, d: 11, h: 3.4, baseY: 10.02, paletteIndex: 0,
     hasParapet: true, hasWindows: true, windowSides: ['N', 'S'], shutterColor: 'teal',
     rooftopProps: ['dish'],
   },
@@ -430,20 +430,20 @@ export const BUILDINGS: BuildingPartSpec[] = [
     hasParapet: true, hasWindows: true, windowSides: ['N'], shutterColor: 'wood',
   },
 
-  // Mid-to-CT Gatehouse Wings (frames the Archway at X=+33..+41)
+  // Mid-to-CT Gatehouse Wings (frames the Archway at X=+33..+41 without coplanar overlap)
   {
-    x: 37, z: -9.5, w: 8, d: 9.5, h: 8.2, paletteIndex: 1,
+    x: 37, z: -9.6, w: 8, d: 9.4, h: 8.2, paletteIndex: 1,
     hasParapet: true, hasWindows: true, windowSides: ['W', 'E'], shutterColor: 'blue',
     rooftopProps: ['ac'],
   },
   {
-    x: 37, z: 10.5, w: 8, d: 11.5, h: 7.8, paletteIndex: 0,
+    x: 37, z: 10.65, w: 8, d: 11.5, h: 7.8, paletteIndex: 0,
     hasParapet: true, hasWindows: true, windowSides: ['W', 'E'], shutterColor: 'teal',
     rooftopProps: ['antenna'],
   },
-  // Archway Bridge Overhead Deck (Y = 4.2 -> 8.2, leaving 4.2m open passage below!)
+  // Archway Bridge Overhead Deck (Y = 4.24 -> 8.20, leaving open passage below!)
   {
-    x: 37, z: 0, w: 8, d: 9.6, h: 4.0, baseY: 4.2, paletteIndex: 1,
+    x: 37, z: 0, w: 8, d: 9.2, h: 3.96, baseY: 4.24, paletteIndex: 1,
     hasParapet: true, hasWindows: true, windowSides: ['W', 'E'], shutterColor: 'wood',
     signText: 'SECTOR GATE 02', signSide: 'W',
   },
@@ -464,7 +464,7 @@ export const PASSABLE_ROOMS: PassableRoomSpec[] = [
   },
   {
     id: 'sw-corridor-room',
-    x: -36, z: 24.5, w: 11, d: 7, h: 4.0, paletteIndex: 1,
+    x: -36, z: 24.7, w: 11, d: 6.9, h: 4.0, paletteIndex: 1,
     doors: [
       { side: 'S', offset: 0, width: 2.6, height: 3.0, arch: true },
       { side: 'E', offset: 0, width: 2.6, height: 3.0 },
@@ -474,34 +474,34 @@ export const PASSABLE_ROOMS: PassableRoomSpec[] = [
 ];
 
 /**
- * Perimeter boundary walls (keeps playable arena cleanly bounded while outer skyline fills horizon).
+ * Perimeter boundary walls (butt-jointed at corners with zero overlap while keeping arena cleanly bounded).
  */
 export const PERIMETER_WALLS: { x: number; z: number; w: number; d: number; h: number; paletteIndex: 0 | 1 | 2 }[] = [
-  // T Spawn West & South walls
+  // T Spawn West, North & South walls
   { x: -72, z: 12, w: 2, d: 52, h: 5.2, paletteIndex: 1 },
-  { x: -58, z: -13, w: 28, d: 2, h: 5.0, paletteIndex: 0 },
-  { x: -58, z: 37.5, w: 28, d: 2, h: 4.8, paletteIndex: 2 },
+  { x: -50.0, z: -13, w: 10.6, d: 2, h: 5.0, paletteIndex: 0 },
+  { x: -57.45, z: 37.5, w: 26.9, d: 2, h: 4.8, paletteIndex: 2 },
   // T Spawn internal divider wall (with open East & doorway gaps)
   { x: -64, z: 7.5, w: 13, d: 1.5, h: 3.6, paletteIndex: 1 },
 
   // A Site perimeter walls
-  { x: 35.5, z: -52.5, w: 38, d: 2, h: 5.8, paletteIndex: 2 },
+  { x: 34.95, z: -52.5, w: 36.9, d: 2, h: 5.8, paletteIndex: 2 },
   { x: 54.5, z: -36, w: 2, d: 35, h: 5.8, paletteIndex: 1 },
   { x: 21.5, z: -20.5, w: 9, d: 1.8, h: 4.5, paletteIndex: 0 },
-  { x: 45, z: -20.5, w: 19, d: 1.8, h: 4.8, paletteIndex: 0 },
+  { x: 44.45, z: -20.5, w: 17.9, d: 1.8, h: 4.8, paletteIndex: 0 },
 
   // CT Spawn perimeter walls
-  { x: 56, z: -14.5, w: 32, d: 1.8, h: 4.6, paletteIndex: 1 },
-  { x: 71.5, z: -1, w: 2, d: 28, h: 5.0, paletteIndex: 2 },
-  { x: 56, z: 12.5, w: 32, d: 1.8, h: 4.6, paletteIndex: 0 },
+  { x: 55.8, z: -14.5, w: 29.0, d: 1.8, h: 4.6, paletteIndex: 1 },
+  { x: 71.5, z: -1, w: 2, d: 28.8, h: 5.0, paletteIndex: 2 },
+  { x: 55.8, z: 12.5, w: 29.0, d: 1.8, h: 4.6, paletteIndex: 0 },
 
   // B Site perimeter walls
-  { x: 50.5, z: 16.5, w: 33, d: 1.8, h: 5.5, paletteIndex: 2 },
-  { x: 66.5, z: 33.5, w: 2, d: 35, h: 5.8, paletteIndex: 1 },
-  { x: 50, z: 50.5, w: 34, d: 2, h: 5.4, paletteIndex: 0 },
+  { x: 49.4, z: 16.5, w: 32.0, d: 1.8, h: 5.5, paletteIndex: 2 },
+  { x: 66.5, z: 33.5, w: 2, d: 35.8, h: 5.8, paletteIndex: 1 },
+  { x: 49.2, z: 50.5, w: 32.4, d: 2, h: 5.4, paletteIndex: 0 },
 
   // South Container Yard perimeter walls
-  { x: 8, z: 54.5, w: 36, d: 2, h: 4.8, paletteIndex: 1 },
+  { x: 7.75, z: 54.5, w: 34.4, d: 2, h: 4.8, paletteIndex: 1 },
   { x: -10.5, z: 46, w: 2, d: 18, h: 4.8, paletteIndex: 0 },
   { x: 26, z: 46, w: 2, d: 18, h: 4.8, paletteIndex: 2 },
 ];

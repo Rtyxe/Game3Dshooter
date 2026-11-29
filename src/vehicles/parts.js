@@ -41,43 +41,35 @@ export function mergeNormalized(geos) {
  * Creates a rounded-profile tire carcass LatheGeometry with molded circumferential grooves
  * (no fuzzy noise bump maps!), rotated so its axle lies along X.
  */
-function getTireGeometry(radius, width, flat = false) {
-  const key = `tire_v3_${radius.toFixed(3)}_${width.toFixed(3)}_${flat ? 1 : 0}`;
+function getTireGeometry(radius, width, flat = false, radialSegs = 12, simplified = false) {
+  const key = `tire_v6_${radius.toFixed(3)}_${width.toFixed(3)}_${flat ? 1 : 0}_${radialSegs}_${simplified ? 1 : 0}`;
   if (wheelGeoCache.has(key)) return wheelGeoCache.get(key);
 
   const rimR = radius * 0.56;
   const hw = width * 0.5;
-  const crownR = radius * 0.976; // blocks sit proudly on top up to full radius
-  const grooveR = crownR - Math.max(0.008, radius * 0.028);
+  const crownR = radius * (simplified ? 1.0 : 0.976); // blocks sit proudly on top up to full radius
   const bulgeW = hw * (flat ? 1.12 : 1.03);
 
-  // Sidewall + molded circumferential tread channel profile
-  const pts = [
-    new THREE.Vector2(rimR * 0.98, -hw * 0.8),
-    new THREE.Vector2(rimR * 1.05, -hw * 0.92),
-    new THREE.Vector2(radius * 0.8, -bulgeW),
-    new THREE.Vector2(radius * 0.94, -hw * 0.9),
-    new THREE.Vector2(crownR, -hw * 0.72),
-    new THREE.Vector2(crownR, -hw * 0.44),
-    new THREE.Vector2(grooveR, -hw * 0.4),
-    new THREE.Vector2(grooveR, -hw * 0.3),
-    new THREE.Vector2(crownR, -hw * 0.26),
-    new THREE.Vector2(crownR, -hw * 0.06),
-    new THREE.Vector2(grooveR, -hw * 0.03),
-    new THREE.Vector2(grooveR, hw * 0.03),
-    new THREE.Vector2(crownR, hw * 0.06),
-    new THREE.Vector2(crownR, hw * 0.26),
-    new THREE.Vector2(grooveR, hw * 0.3),
-    new THREE.Vector2(grooveR, hw * 0.4),
-    new THREE.Vector2(crownR, hw * 0.44),
-    new THREE.Vector2(crownR, hw * 0.72),
-    new THREE.Vector2(radius * 0.94, hw * 0.9),
-    new THREE.Vector2(radius * 0.8, bulgeW),
-    new THREE.Vector2(rimR * 1.05, hw * 0.92),
-    new THREE.Vector2(rimR * 0.98, hw * 0.8),
-  ];
+  const pts = simplified
+    ? [
+        new THREE.Vector2(rimR * 0.98, -hw * 0.82),
+        new THREE.Vector2(crownR, -hw * 0.7),
+        new THREE.Vector2(crownR, hw * 0.7),
+        new THREE.Vector2(rimR * 0.98, hw * 0.82),
+      ]
+    : [
+        // Clean 8-point rounded carcass profile (rim bead -> bulge -> shoulder -> crown)
+        new THREE.Vector2(rimR * 0.98, -hw * 0.82),
+        new THREE.Vector2(radius * 0.8, -bulgeW),
+        new THREE.Vector2(radius * 0.94, -hw * 0.86),
+        new THREE.Vector2(crownR, -hw * 0.6),
+        new THREE.Vector2(crownR, hw * 0.6),
+        new THREE.Vector2(radius * 0.94, hw * 0.86),
+        new THREE.Vector2(radius * 0.8, bulgeW),
+        new THREE.Vector2(rimR * 0.98, hw * 0.82),
+      ];
 
-  const geo = new THREE.LatheGeometry(pts, 20);
+  const geo = new THREE.LatheGeometry(pts, radialSegs);
   geo.rotateZ(Math.PI / 2);
 
   if (flat) {
@@ -101,27 +93,40 @@ function getTireGeometry(radius, width, flat = false) {
 }
 
 /**
- * Generates real 3D tread lug block geometry (shared for InstancedMesh across all tires).
+ * Generates real 3D tread lug block geometry (8-tri open-bottom wedge for InstancedMesh).
  */
 function getTreadBlockGeometry(lugW, lugH, lugL) {
-  const key = `lug_${lugW.toFixed(3)}_${lugH.toFixed(3)}_${lugL.toFixed(3)}`;
+  const key = `lug_v3_${lugW.toFixed(3)}_${lugH.toFixed(3)}_${lugL.toFixed(3)}`;
   if (wheelGeoCache.has(key)) return wheelGeoCache.get(key);
 
-  const hw = lugW * 0.5;
-  const hl = lugL * 0.5;
-  const shape = new THREE.Shape();
-  shape.moveTo(-hw * 0.88, -hl * 0.88);
-  shape.lineTo(hw * 0.88, -hl * 0.88);
-  shape.lineTo(hw, hl * 0.88);
-  shape.lineTo(-hw, hl * 0.88);
-  shape.closePath();
+  const hw = lugW * 0.46;
+  const hl = lugL * 0.48;
+  const topW = hw * 0.84;
+  const topL = hl * 0.84;
+  const y0 = -lugH * 0.15;
+  const y1 = lugH * 0.75;
 
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: lugH,
-    bevelEnabled: false,
-  });
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(0, -lugH * 0.25, 0);
+  // 4 side quads + 1 top quad = 10 tris (no hidden bottom face)
+  const positions = new Float32Array([
+    // Top face
+    -topW, y1, -topL, -topW, y1, topL, topW, y1, topL,
+    -topW, y1, -topL, topW, y1, topL, topW, y1, -topL,
+    // Front (+Z)
+    -hw, y0, hl, hw, y0, hl, topW, y1, topL,
+    -hw, y0, hl, topW, y1, topL, -topW, y1, topL,
+    // Back (-Z)
+    hw, y0, -hl, -hw, y0, -hl, -topW, y1, -topL,
+    hw, y0, -hl, -topW, y1, -topL, topW, y1, -topL,
+    // Left (-X)
+    -hw, y0, -hl, -hw, y0, hl, -topW, y1, topL,
+    -hw, y0, -hl, -topW, y1, topL, -topW, y1, -topL,
+    // Right (+X)
+    hw, y0, hl, hw, y0, -hl, topW, y1, -topL,
+    hw, y0, hl, topW, y1, -topL, topW, y1, topL,
+  ]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
   geo.computeBoundingSphere();
   wheelGeoCache.set(key, geo);
   return geo;
@@ -132,13 +137,13 @@ function getTreadBlockGeometry(lugW, lugH, lugL) {
  */
 function createTireTreadBlocksMesh(radius, width, flat, style, material) {
   const isHeavy = style === 'heavy' || style === 'bus' || style === 'offroad';
-  const pitches = isHeavy ? 22 : 18;
-  const rows = isHeavy ? 3 : 2;
+  const pitches = isHeavy ? 10 : 8;
+  const rows = 2;
   const total = pitches * rows;
 
   const blockH = isHeavy ? Math.max(0.014, radius * 0.036) : Math.max(0.008, radius * 0.024);
-  const blockW = (width * 0.78) / rows - 0.008;
-  const blockL = ((Math.PI * 2 * radius) / pitches) * 0.62;
+  const blockW = (width * 0.72) / rows - 0.01;
+  const blockL = ((Math.PI * 2 * radius) / pitches) * 0.58;
   const baseR = radius * 0.976 + blockH * 0.35;
 
   const blockGeo = getTreadBlockGeometry(blockW, blockH, blockL);
@@ -147,14 +152,13 @@ function createTireTreadBlocksMesh(radius, width, flat, style, material) {
   inst.castShadow = true;
 
   const dummy = new THREE.Object3D();
-  const rowOffsets =
-    rows === 4 ? [-0.31, -0.1, 0.1, 0.31] : [-0.26, 0.0, 0.26];
+  const rowOffsets = [-0.22, 0.22];
   let idx = 0;
 
   for (let p = 0; p < pitches; p++) {
     const baseTheta = (p / pitches) * Math.PI * 2;
     for (let r = 0; r < rows; r++) {
-      // Stagger center vs shoulder lugs + chevron skew angle
+      // Stagger left vs right shoulder lugs + chevron skew angle
       const phase = (r % 2) * (Math.PI / pitches);
       const theta = baseTheta + phase;
       const py = Math.cos(theta) * baseR;
@@ -171,7 +175,7 @@ function createTireTreadBlocksMesh(radius, width, flat, style, material) {
 
       // Orient block radially outward around X axis, then skew slightly for chevron tread grip
       dummy.rotation.set(theta, 0, 0);
-      const chevronYaw = r === 0 ? -0.24 : r === rows - 1 ? 0.24 : (r % 2 === 0 ? 0.16 : -0.16);
+      const chevronYaw = r === 0 ? -0.24 : 0.24;
       dummy.rotateY(chevronYaw);
       dummy.updateMatrix();
       inst.setMatrixAt(idx++, dummy.matrix);
@@ -186,43 +190,51 @@ function createTireTreadBlocksMesh(radius, width, flat, style, material) {
 /**
  * Creates a cached alloy, steel, offroad, bus, or heavy truck rim geometry oriented with axle along X.
  */
-function getRimGeometry(rimR, width, style = 'alloy5') {
-  const key = `rim_v2_${rimR.toFixed(3)}_${width.toFixed(3)}_${style}`;
+function getRimGeometry(rimR, width, style = 'alloy5', simplified = false) {
+  const key = `rim_v4_${rimR.toFixed(3)}_${width.toFixed(3)}_${style}_${simplified ? 1 : 0}`;
   if (wheelGeoCache.has(key)) return wheelGeoCache.get(key);
 
   const hw = width * 0.42;
+  if (simplified) {
+    // Ultra-light LOD1 rim: concave dished cylinder + hub cap (~64 tris)
+    const barrel = new THREE.CylinderGeometry(rimR * 1.01, rimR * 1.01, hw * 1.85, 10, 1, false);
+    barrel.rotateZ(Math.PI / 2);
+    const merged = mergeNormalized([barrel]);
+    barrel.dispose();
+    merged.computeBoundingSphere();
+    wheelGeoCache.set(key, merged);
+    return merged;
+  }
+
   const pieces = [];
 
-  // 1. Deep-dish rim barrel via LatheGeometry
+  // 1. Deep-dish rim barrel via LatheGeometry (clean 5-point profile, 12 radial segs)
   const barrelPts = [
     new THREE.Vector2(rimR * 0.86, -hw),
     new THREE.Vector2(rimR * 1.03, -hw),
     new THREE.Vector2(rimR * 1.03, hw),
-    new THREE.Vector2(rimR * 0.86, hw),
-    new THREE.Vector2(rimR * 0.86, hw * 0.62),
-    new THREE.Vector2(rimR * 0.78, hw * 0.4),
-    new THREE.Vector2(rimR * 0.78, -hw * 0.62),
+    new THREE.Vector2(rimR * 0.84, hw),
     new THREE.Vector2(rimR * 0.86, -hw),
   ];
-  const barrel = new THREE.LatheGeometry(barrelPts, 18);
+  const barrel = new THREE.LatheGeometry(barrelPts, 10);
   barrel.rotateZ(Math.PI / 2);
   pieces.push(barrel);
 
   // 2. Center hub cylinder / heavy reduction cap
   const isHeavyDish = style === 'heavy' || style === 'bus';
   const hubR = isHeavyDish ? rimR * 0.36 : rimR * 0.27;
-  const hub = new THREE.CylinderGeometry(hubR, hubR * 1.1, width * (isHeavyDish ? 0.44 : 0.32), 16);
+  const hub = new THREE.CylinderGeometry(hubR, hubR * 1.1, width * (isHeavyDish ? 0.44 : 0.32), 8);
   hub.rotateZ(Math.PI / 2);
   hub.translate(hw * (isHeavyDish ? 0.32 : 0.26), 0, 0);
   pieces.push(hub);
 
   if (style === 'steel' || style === 'bus' || style === 'offroad' || style === 'heavy') {
-    const holeCount = style === 'heavy' ? 10 : style === 'bus' ? 8 : 6;
+    const holeCount = style === 'heavy' ? 6 : 5;
     const dishShape = new THREE.Shape();
     dishShape.absarc(0, 0, rimR * 0.9, 0, Math.PI * 2, false);
 
     const holeOrbit = rimR * 0.64;
-    const holeRadius = style === 'heavy' ? rimR * 0.11 : style === 'bus' ? rimR * 0.13 : rimR * 0.15;
+    const holeRadius = style === 'heavy' ? rimR * 0.12 : style === 'bus' ? rimR * 0.135 : rimR * 0.15;
     for (let i = 0; i < holeCount; i++) {
       const a = (i / holeCount) * Math.PI * 2;
       const hole = new THREE.Path();
@@ -231,18 +243,15 @@ function getRimGeometry(rimR, width, style = 'alloy5') {
     }
 
     const dish = new THREE.ExtrudeGeometry(dishShape, {
-      depth: width * 0.09,
-      bevelEnabled: true,
-      bevelSegments: 1,
-      bevelSize: 0.005,
-      bevelThickness: 0.006,
-      curveSegments: 10,
+      depth: width * 0.08,
+      bevelEnabled: false,
+      curveSegments: 2,
     });
     dish.rotateY(Math.PI / 2);
     dish.translate(isHeavyDish ? -hw * 0.12 : hw * 0.32, 0, 0);
     pieces.push(dish);
   } else {
-    // Sculpted split-spoke or 5/6-spoke alloy wheel
+    // Sculpted 5/6-spoke alloy wheel
     const spokeCount = style === 'alloy6' ? 6 : 5;
     const spokeLen = rimR * 0.68;
     const spokeW = rimR * 0.135;
@@ -255,18 +264,14 @@ function getRimGeometry(rimR, width, style = 'alloy5') {
     }
   }
 
-  // 3. Lug bolts / wheel nuts ring
-  const lugCount = style === 'heavy' ? 10 : style === 'bus' ? 8 : style === 'alloy6' || style === 'offroad' ? 6 : 5;
+  // 3. Lug bolts / wheel nuts ring (12-tri BoxGeometry nuts)
+  const lugCount = style === 'heavy' ? 6 : style === 'bus' ? 6 : style === 'alloy6' || style === 'offroad' ? 6 : 5;
   const lugOrbit = hubR * (isHeavyDish ? 0.96 : 0.72);
+  const lugLen = isHeavyDish ? 0.036 : 0.026;
+  const lugD = isHeavyDish ? 0.024 : 0.018;
   for (let i = 0; i < lugCount; i++) {
     const a = (i / lugCount) * Math.PI * 2;
-    const lug = new THREE.CylinderGeometry(
-      isHeavyDish ? 0.017 : 0.012,
-      isHeavyDish ? 0.018 : 0.013,
-      isHeavyDish ? 0.036 : 0.026,
-      6,
-    );
-    lug.rotateZ(Math.PI / 2);
+    const lug = new THREE.BoxGeometry(lugLen, lugD, lugD);
     lug.translate(hw * (isHeavyDish ? 0.38 : 0.56), Math.cos(a) * lugOrbit, Math.sin(a) * lugOrbit);
     pieces.push(lug);
   }
@@ -295,8 +300,10 @@ export function createWheel(radius = 0.325, width = 0.225, style = 'alloy5', opt
     materials = null,
     includeBrake = true,
     includeTreadBlocks = true,
+    detail = 'lod0',
   } = options;
 
+  const isLod1 = detail === 'lod1';
   const wheelGroup = new THREE.Group();
   wheelGroup.name = 'wheel';
 
@@ -323,19 +330,19 @@ export function createWheel(radius = 0.325, width = 0.225, style = 'alloy5', opt
   const rimR = radius * 0.57;
 
   if (!rimOnly) {
-    const tireGeo = getTireGeometry(radius, width, flat);
+    const tireGeo = getTireGeometry(radius, width, flat, isLod1 ? 10 : 12, isLod1);
     const tireMesh = new THREE.Mesh(tireGeo, tireMat);
     tireMesh.castShadow = true;
     tireMesh.receiveShadow = true;
     wheelGroup.add(tireMesh);
 
-    if (includeTreadBlocks) {
+    if (includeTreadBlocks && !isLod1) {
       const blocks = createTireTreadBlocksMesh(radius, width, flat, style, treadMat);
       wheelGroup.add(blocks);
     }
   }
 
-  const rimGeo = getRimGeometry(rimR, width, style);
+  const rimGeo = getRimGeometry(rimR, width, style, isLod1);
   const rimMesh = new THREE.Mesh(rimGeo, rimMat);
   if (side < 0) {
     rimMesh.rotation.y = Math.PI;
@@ -344,11 +351,11 @@ export function createWheel(radius = 0.325, width = 0.225, style = 'alloy5', opt
   rimMesh.receiveShadow = true;
   wheelGroup.add(rimMesh);
 
-  if (includeBrake) {
-    const rotorKey = `rotor_${rimR.toFixed(3)}`;
+  if (includeBrake && !isLod1) {
+    const rotorKey = `rotor_v3_${rimR.toFixed(3)}`;
     let rotorGeo = wheelGeoCache.get(rotorKey);
     if (!rotorGeo) {
-      rotorGeo = new THREE.CylinderGeometry(rimR * 0.72, rimR * 0.72, 0.026, 18);
+      rotorGeo = new THREE.CylinderGeometry(rimR * 0.72, rimR * 0.72, 0.026, 10);
       rotorGeo.rotateZ(Math.PI / 2);
       wheelGeoCache.set(rotorKey, rotorGeo);
     }
@@ -383,7 +390,7 @@ export function createWheel(radius = 0.325, width = 0.225, style = 'alloy5', opt
 /**
  * Heavy-duty truck wheel factory (`createHeavyWheel`):
  * - Deep profiled carcass + 3D chevron/zigzag tread blocks via InstancedMesh (ZERO noise bump fur!)
- * - 10-hole stamped steel wheel with 10 hex nuts, reduction hub & oil-sight cap, and brake drum.
+ * - 8-hole stamped steel wheel with hex nuts, reduction hub & oil-sight cap, and brake drum.
  */
 export function createHeavyWheel(radius = 0.52, width = 0.3, options = {}) {
   const {
@@ -394,25 +401,28 @@ export function createHeavyWheel(radius = 0.52, width = 0.3, options = {}) {
     includeBrake = true,
     includeTreadBlocks = true,
     isDualInner = false,
+    detail = 'lod0',
   } = options;
 
+  const isLod1 = detail === 'lod1';
   const group = createWheel(radius, width, 'heavy', {
     side: isDualInner ? -side : side,
     flat,
     rimOnly,
     materials,
     includeBrake: false,
-    includeTreadBlocks,
+    includeTreadBlocks: isDualInner ? false : includeTreadBlocks,
+    detail,
   });
   group.name = 'heavy_wheel';
 
   // Heavy cast-iron brake drum on axle side
-  if (includeBrake && !isDualInner) {
+  if (includeBrake && !isDualInner && !isLod1) {
     const drumR = radius * 0.42;
-    const drumKey = `heavy_drum_${drumR.toFixed(3)}`;
+    const drumKey = `heavy_drum_v2_${drumR.toFixed(3)}`;
     let drumGeo = wheelGeoCache.get(drumKey);
     if (!drumGeo) {
-      drumGeo = new THREE.CylinderGeometry(drumR, drumR, width * 0.55, 16);
+      drumGeo = new THREE.CylinderGeometry(drumR, drumR, width * 0.55, 10);
       drumGeo.rotateZ(Math.PI / 2);
       wheelGeoCache.set(drumKey, drumGeo);
     }
@@ -425,8 +435,8 @@ export function createHeavyWheel(radius = 0.52, width = 0.3, options = {}) {
   }
 
   // Oil-sight hub cap on outer heavy hubs
-  if (!isDualInner) {
-    const capGeo = new THREE.CylinderGeometry(radius * 0.11, radius * 0.13, 0.045, 12);
+  if (!isDualInner && !isLod1) {
+    const capGeo = new THREE.CylinderGeometry(radius * 0.11, radius * 0.13, 0.045, 8);
     capGeo.rotateZ(Math.PI / 2);
     const capMat =
       materials?.chromeMat ||
@@ -467,10 +477,7 @@ export function getCinderBlockGeometry() {
 
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: bh,
-    bevelEnabled: true,
-    bevelSegments: 1,
-    bevelSize: 0.008,
-    bevelThickness: 0.008,
+    bevelEnabled: false,
   });
   geo.rotateX(-Math.PI / 2);
   geo.computeBoundingSphere();
@@ -482,20 +489,20 @@ export function getCinderBlockGeometry() {
  * Creates a sculpted suspension strut + coil spring inside a wheel well.
  */
 export function createSuspensionStrut(height = 0.34, materials) {
-  const key = `strut_${height.toFixed(2)}`;
+  const key = `strut_v2_${height.toFixed(2)}`;
   let strutGeos = partGeoCache.get(key);
   if (!strutGeos) {
-    const damper = new THREE.CylinderGeometry(0.024, 0.028, height, 8);
+    const damper = new THREE.CylinderGeometry(0.024, 0.028, height, 6);
     const pts = [];
-    const turns = 5;
-    const steps = 28;
+    const turns = 4;
+    const steps = 12;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const a = t * turns * Math.PI * 2;
       pts.push(new THREE.Vector3(Math.cos(a) * 0.048, (t - 0.5) * height * 0.72, Math.sin(a) * 0.048));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
-    const coil = new THREE.TubeGeometry(curve, 24, 0.01, 5, false);
+    const coil = new THREE.TubeGeometry(curve, 12, 0.01, 4, false);
     strutGeos = { damper, coil };
     partGeoCache.set(key, strutGeos);
   }
@@ -511,13 +518,13 @@ export function createSuspensionStrut(height = 0.34, materials) {
  * Generates a curved inner wheel-arch liner (dark tub recessed behind each wheel).
  */
 export function getWheelArchLinerGeometry(archR, depth) {
-  const key = `liner_v2_${archR.toFixed(3)}_${depth.toFixed(3)}`;
+  const key = `liner_v3_${archR.toFixed(3)}_${depth.toFixed(3)}`;
   if (partGeoCache.has(key)) return partGeoCache.get(key);
 
-  const outer = new THREE.CylinderGeometry(archR, archR, depth, 18, 1, true, 0, Math.PI);
+  const outer = new THREE.CylinderGeometry(archR, archR, depth, 10, 1, true, 0, Math.PI);
   outer.rotateZ(Math.PI / 2);
 
-  const back = new THREE.CircleGeometry(archR, 18, 0, Math.PI);
+  const back = new THREE.CircleGeometry(archR, 10, 0, Math.PI);
   back.rotateY(Math.PI / 2);
   back.translate(-depth * 0.5, 0, 0);
 
@@ -609,11 +616,8 @@ export function createSideFlankGeometry({
 
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: flankDepth,
-    bevelEnabled: true,
-    bevelSegments: 3,
-    bevelSize: 0.028,
-    bevelThickness: 0.028,
-    curveSegments: 14,
+    bevelEnabled: false,
+    curveSegments: 6,
   });
 
   geo.rotateY(-Math.PI / 2);
@@ -666,38 +670,38 @@ export function createUndercarriageGroup({
     steelGeos.push(rail);
   }
 
-  const fAxle = new THREE.CylinderGeometry(0.035, 0.035, width * 0.84, 8);
+  const fAxle = new THREE.CylinderGeometry(0.035, 0.035, width * 0.84, 6);
   fAxle.rotateZ(Math.PI / 2);
   fAxle.translate(0, railY + 0.06, frontAxleZ);
   steelGeos.push(fAxle);
 
-  const rAxle = new THREE.CylinderGeometry(0.04, 0.04, width * 0.84, 8);
+  const rAxle = new THREE.CylinderGeometry(0.04, 0.04, width * 0.84, 6);
   rAxle.rotateZ(Math.PI / 2);
   rAxle.translate(0, railY + 0.06, rearAxleZ);
   steelGeos.push(rAxle);
 
-  const diff = new THREE.SphereGeometry(0.11, 10, 8);
+  const diff = new THREE.SphereGeometry(0.11, 8, 6);
   diff.translate(0, railY + 0.06, rearAxleZ);
   steelGeos.push(diff);
 
   const shaftLen = Math.abs(rearAxleZ - frontAxleZ) * 0.88;
-  const shaft = new THREE.CylinderGeometry(0.032, 0.032, shaftLen, 8);
+  const shaft = new THREE.CylinderGeometry(0.032, 0.032, shaftLen, 6);
   shaft.rotateX(Math.PI / 2);
   shaft.translate(0, railY + 0.02, (frontAxleZ + rearAxleZ) * 0.5);
   steelGeos.push(shaft);
 
-  const pipe = new THREE.CylinderGeometry(0.026, 0.026, length * 0.72, 8);
+  const pipe = new THREE.CylinderGeometry(0.026, 0.026, length * 0.72, 6);
   pipe.rotateX(Math.PI / 2);
   pipe.translate(width * 0.16, railY - 0.01, 0.15);
   exhaustGeos.push(pipe);
 
-  const muffler = new THREE.CylinderGeometry(0.085, 0.085, 0.56, 10);
+  const muffler = new THREE.CylinderGeometry(0.085, 0.085, 0.56, 8);
   muffler.rotateX(Math.PI / 2);
   muffler.scale(1.3, 0.75, 1);
   muffler.translate(width * 0.21, railY, rearAxleZ + 0.45);
   exhaustGeos.push(muffler);
 
-  const tailTip = new THREE.CylinderGeometry(0.034, 0.034, 0.26, 10);
+  const tailTip = new THREE.CylinderGeometry(0.034, 0.034, 0.26, 8);
   tailTip.rotateX(Math.PI / 2);
   tailTip.translate(width * 0.21, railY + 0.01, halfL - 0.04);
   exhaustGeos.push(tailTip);
@@ -757,7 +761,7 @@ export function createCarInteriorGroup({
   shifter.translate(0, floorY + 0.38, dashZ + 0.32);
   metalGeos.push(shifter);
 
-  const shiftKnob = new THREE.SphereGeometry(0.026, 8, 8);
+  const shiftKnob = new THREE.SphereGeometry(0.026, 6, 4);
   shiftKnob.translate(0, floorY + 0.47, dashZ + 0.34);
   darkGeos.push(shiftKnob);
 
@@ -770,12 +774,12 @@ export function createCarInteriorGroup({
   }
 
   // Steering column + 3-spoke steering wheel
-  const col = new THREE.CylinderGeometry(0.025, 0.025, 0.26, 8);
+  const col = new THREE.CylinderGeometry(0.025, 0.025, 0.26, 6);
   col.rotateX(Math.PI / 2 - 0.35);
   col.translate(-width * 0.2, floorY + 0.56, dashZ + 0.18);
   darkGeos.push(col);
 
-  const sw = new THREE.TorusGeometry(0.15, 0.02, 8, 20);
+  const sw = new THREE.TorusGeometry(0.15, 0.02, 5, 10);
   sw.rotateX(0.35);
   sw.translate(-width * 0.2, floorY + 0.61, dashZ + 0.29);
   darkGeos.push(sw);

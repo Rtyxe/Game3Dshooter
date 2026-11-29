@@ -15,6 +15,7 @@ export function buildDecalsAndRubble(texLib, matLib) {
 
   const makeDecalMat = (entry, opts = {}) => {
     if (!entry) return null;
+    const polyFactor = opts.polygonOffsetFactor ?? -3;
     const mat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: entry.map,
@@ -25,20 +26,20 @@ export function buildDecalsAndRubble(texLib, matLib) {
       roughness: opts.roughness ?? 0.85,
       metalness: opts.metalness ?? 0.04,
       polygonOffset: true,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -3,
+      polygonOffsetFactor: polyFactor,
+      polygonOffsetUnits: polyFactor,
     });
     disposables.push(mat);
     return mat;
   };
 
-  const bulletMat = makeDecalMat(texLib.decals?.bullet, { roughness: 0.9 });
-  const sootMat = makeDecalMat(texLib.decals?.soot, { roughness: 0.96 });
-  const oilMat = makeDecalMat(texLib.decals?.oil, { roughness: 0.22, metalness: 0.1 });
-  const crackMat = makeDecalMat(texLib.decals?.crack, { roughness: 0.92 });
-  const dripMat = makeDecalMat(texLib.decals?.drip, { roughness: 0.9 });
-  const posterMat = makeDecalMat(texLib.decals?.poster, { roughness: 0.88 });
-  const rustMat = makeDecalMat(texLib.decals?.rust, { roughness: 0.9, metalness: 0.18 });
+  const bulletMat = makeDecalMat(texLib.decals?.bullet, { roughness: 0.9, polygonOffsetFactor: -4 });
+  const sootMat = makeDecalMat(texLib.decals?.soot, { roughness: 0.96, polygonOffsetFactor: -5 });
+  const oilMat = makeDecalMat(texLib.decals?.oil, { roughness: 0.22, metalness: 0.1, polygonOffsetFactor: -4 });
+  const crackMat = makeDecalMat(texLib.decals?.crack, { roughness: 0.92, polygonOffsetFactor: -2 });
+  const dripMat = makeDecalMat(texLib.decals?.drip, { roughness: 0.9, polygonOffsetFactor: -3 });
+  const posterMat = makeDecalMat(texLib.decals?.poster, { roughness: 0.88, polygonOffsetFactor: -4 });
+  const rustMat = makeDecalMat(texLib.decals?.rust, { roughness: 0.9, metalness: 0.18, polygonOffsetFactor: -3 });
 
   const planeGeo = new THREE.PlaneGeometry(1, 1);
   disposables.push(planeGeo);
@@ -74,7 +75,7 @@ export function buildDecalsAndRubble(texLib, matLib) {
   // 1. Bullet Impact Clusters on combat cover walls & corners (strictly proud of wall faces & clear of pilasters)
   const bulletSpecs = [];
   const bulletHotspots = [
-    [-27, 1.55, -6.94, 0],
+    [-27, 1.55, -7.94, 0],
     [-7, 1.65, -6.18, 0],
     [32.92, 1.85, -6.8, -Math.PI / 2],
     [-42.0, 1.45, -6.22, 0],
@@ -113,7 +114,7 @@ export function buildDecalsAndRubble(texLib, matLib) {
     sootMat,
     sootGround.map(([x, z, sc]) => ({
       x,
-      y: sampleMaxGround(x, z, sc * 0.45) + 0.032,
+      y: sampleMaxGround(x, z, sc * 0.45) + 0.034,
       z,
       rx: -Math.PI / 2,
       rz: rand() * Math.PI * 2,
@@ -135,7 +136,7 @@ export function buildDecalsAndRubble(texLib, matLib) {
     oilMat,
     oilSpots.map(([x, z, sc]) => ({
       x,
-      y: sampleMaxGround(x, z, sc * 0.42) + 0.028,
+      y: sampleMaxGround(x, z, sc * 0.42) + 0.026,
       z,
       rx: -Math.PI / 2,
       rz: rand() * Math.PI * 2,
@@ -146,7 +147,7 @@ export function buildDecalsAndRubble(texLib, matLib) {
 
   // 4. Water Drip Streaks & Rust Stains under window sills & AC units + Cracks + Posters
   const dripSpecs = [
-    { x: -24, y: 2.3, z: -6.94, ry: 0, sx: 0.9, sy: 1.4 },
+    { x: -24, y: 2.3, z: -7.94, ry: 0, sx: 0.9, sy: 1.4 },
     { x: -12, y: 2.4, z: -6.18, ry: 0, sx: 0.95, sy: 1.35 },
     { x: -30, y: 2.3, z: 5.93, ry: Math.PI, sx: 0.9, sy: 1.4 },
     { x: -42, y: 2.5, z: -40.94, ry: 0, sx: 1.0, sy: 1.5 },
@@ -168,7 +169,7 @@ export function buildDecalsAndRubble(texLib, matLib) {
     const sz = 2.2 + rand() * 1.6;
     crackSpecs.push({
       x: cx,
-      y: sampleMaxGround(cx, cz, sz * 0.45) + 0.026,
+      y: sampleMaxGround(cx, cz, sz * 0.45) + 0.018,
       z: cz,
       rx: -Math.PI / 2,
       rz: rand() * Math.PI * 2,

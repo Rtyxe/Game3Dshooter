@@ -188,7 +188,10 @@ export function setupLighting(scene, renderer, options = {}) {
   const ambientLight = new THREE.AmbientLight('#D8BF98', 0.08);
   scene.add(ambientLight);
 
+  let lastCloudUpdate = -1;
   const updateSky = (elapsed) => {
+    if (lastCloudUpdate >= 0 && Math.abs(elapsed - lastCloudUpdate) < 0.065) return;
+    lastCloudUpdate = elapsed;
     for (let i = 0; i < cloudCount; i++) {
       const c = cloudSeeds[i];
       const wrappedX = ((c.x + elapsed * c.speed + 180) % 360) - 180;

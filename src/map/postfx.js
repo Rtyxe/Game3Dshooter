@@ -123,11 +123,11 @@ export function setupPostProcessing(scene, camera, renderer, options = {}) {
     ssaoPass.minDistance = 0.0018;
     ssaoPass.maxDistance = 0.075;
     ssaoPass.output = SSAOPass.OUTPUT.Default;
-    ssaoPass.enabled = quality === 'high' || quality === 'ultra';
+    ssaoPass.enabled = quality === 'ultra';
     composer.addPass(ssaoPass);
 
     bloomPass = new UnrealBloomPass(new THREE.Vector2(hw, hh), 0.16, 0.32, 0.9);
-    bloomPass.enabled = quality === 'high' || quality === 'ultra';
+    bloomPass.enabled = quality === 'ultra';
     composer.addPass(bloomPass);
 
     gradePass = new ShaderPass(DesertFilmGradeShader);
@@ -167,7 +167,7 @@ export function setupPostProcessing(scene, camera, renderer, options = {}) {
     ssaoUserOverride = null;
     postEnabled = !isSoftwareGl && nextQuality !== 'low';
     if (ssaoPass) ssaoPass.enabled = nextQuality === 'ultra';
-    if (bloomPass) bloomPass.enabled = nextQuality === 'high' || nextQuality === 'ultra';
+    if (bloomPass) bloomPass.enabled = nextQuality === 'ultra';
     if (fxaaPass) fxaaPass.enabled = nextQuality === 'medium' || nextQuality === 'high';
     if (smaaPass) smaaPass.enabled = nextQuality === 'ultra';
 

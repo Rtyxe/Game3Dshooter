@@ -218,7 +218,7 @@ export function buildSites(texLib, matLib) {
   makeZoneBorderStrip(18, 52, -51, -21, PALETTE.siteARed, group, disposables);
   makeZoneBorderStrip(34, 65, 17, 49, PALETTE.siteBBlue, group, disposables);
   makeZoneBorderStrip(-70, -45, -11, 36, PALETTE.tSpawnOrange, group, disposables);
-  makeZoneBorderStrip(42, 69, -13, 11, PALETTE.ctSpawnCyan, group, disposables);
+  makeZoneBorderStrip(42.5, 69.8, -13.0, 11.48, PALETTE.ctSpawnCyan, group, disposables);
 
   // 2. A SITE Raised Podium + Hazard Decal + Ramps + Warning Triangle Sign
   const aPodiumGeo = new THREE.BoxGeometry(8, 0.7, 8);
@@ -380,9 +380,9 @@ export function buildSites(texLib, matLib) {
   group.add(gatePost, gateArmPivot);
 
   // CT South raised platform & concrete steps + handrail + tactical briefing table on CT platform
-  const ctPlatGeo = new THREE.BoxGeometry(12, 1.1, 4);
+  const ctPlatGeo = new THREE.BoxGeometry(12, 1.1, 3.8);
   const ctPlat = new THREE.Mesh(ctPlatGeo, matLib.concreteMat);
-  ctPlat.position.set(61, 0.55, 9.5);
+  ctPlat.position.set(61, 0.55, 9.4);
   ctPlat.castShadow = true;
   ctPlat.receiveShadow = true;
   group.add(ctPlat);

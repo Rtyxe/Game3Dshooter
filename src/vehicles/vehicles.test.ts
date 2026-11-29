@@ -82,8 +82,8 @@ test('createCar supports all 7 silhouettes (including minivan), multi-layer glas
     const glassGrp = car.getObjectByName('glass')!;
     assert.ok(glassGrp.children.length >= 4, `${type} should have glass panes when impacts > 0`);
 
-    assert.ok(car.userData.triangleCount >= 12000, `${type} should have detailed mid-poly geometry, got ${car.userData.triangleCount}`);
-    assert.ok(car.userData.triangleCount <= 55000, `${type} should stay within budget, got ${car.userData.triangleCount}`);
+    assert.ok(car.userData.triangleCount >= 3000, `${type} should retain multi-part silhouette, got ${car.userData.triangleCount}`);
+    assert.ok(car.userData.triangleCount <= 9000, `${type} should stay within optimized poly budget, got ${car.userData.triangleCount}`);
 
     car.userData.setLights(true);
     assert.ok(car.userData.lightRefs.headlightMat.emissiveIntensity > 1.5);
@@ -131,7 +131,7 @@ test('createBus builds 10.8m bus with dual rear wheels, multi-layer glass, and o
   }
   assert.equal(bus.getObjectByName('wheels')!.children.length, 6, 'Bus has 2 front + 4 dual rear wheels');
   assert.ok(bus.userData.dimensions.length >= 10, 'Bus length >= 10m');
-  assert.ok(bus.userData.triangleCount > 8000 && bus.userData.triangleCount < 85000);
+  assert.ok(bus.userData.triangleCount >= 4000 && bus.userData.triangleCount <= 12000, `Unexpected bus tri count: ${bus.userData.triangleCount}`);
 
   const overturnedBus = createBus({ condition: 'overturned' });
   const lod0 = overturnedBus.getObjectByName('lod0_bus')!;
@@ -163,8 +163,8 @@ test('createHeavyChassis and all 5 heavy trucks build I-beam frames, dual rear w
     }
     assert.equal(truck.getObjectByName('wheels')!.children.length, wheels, `${type} wheel + spare count`);
     assert.ok(
-      truck.userData.triangleCount >= 25000 && truck.userData.triangleCount <= 125000,
-      `${type} triangle count out of expected range: ${truck.userData.triangleCount}`,
+      truck.userData.triangleCount >= 4000 && truck.userData.triangleCount <= 15000,
+      `${type} triangle count out of expected optimized range: ${truck.userData.triangleCount}`,
     );
 
     truck.userData.setLights(true);

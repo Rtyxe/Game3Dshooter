@@ -432,8 +432,8 @@ export function buildProps(texLib, matLib) {
         break;
       case 'drum_pallet_spill':
       case 'plastic_water_tote':
-        pushGeo(blueBucket, new THREE.BoxGeometry(1.2, 1.0, 1.0), x, y + 0.62, z, 0, ry);
-        pushGeo(steelBucket, new THREE.BoxGeometry(1.26, 1.06, 1.06), x, y + 0.62, z, 0, ry);
+        pushGeo(steelBucket, new THREE.BoxGeometry(1.28, 0.16, 1.08), x, y + 0.08, z, 0, ry);
+        pushGeo(blueBucket, new THREE.BoxGeometry(1.16, 0.92, 0.96), x, y + 0.62, z, 0, ry);
         break;
       case 'pump_manifold':
       case 'hydraulic_jack':

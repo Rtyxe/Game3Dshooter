@@ -269,7 +269,7 @@ export function createVehicle(
         new THREE.Vector2(0.92, 3.1),
         new THREE.Vector2(0.45, 3.85),
       ];
-      const drumGeo = new THREE.LatheGeometry(pts, 18);
+      const drumGeo = new THREE.LatheGeometry(pts, 14);
       const drum = new THREE.Mesh(drumGeo, texLib.concreteBarrierMat);
       drum.rotation.x = Math.PI / 2 + 0.26;
       drum.position.set(0, wheelR + 1.45, 2.5);
@@ -278,7 +278,7 @@ export function createVehicle(
       body.add(drum);
       disposables.push(drumGeo);
     } else {
-      const tankGeo = new THREE.CylinderGeometry(1.08, 1.08, 5.1, 18);
+      const tankGeo = new THREE.CylinderGeometry(1.08, 1.08, 5.1, 14);
       tankGeo.rotateX(Math.PI / 2);
       const tank = new THREE.Mesh(tankGeo, texLib.rustySteelMat);
       tank.position.set(0, wheelR + 1.45, 1.05);
@@ -293,6 +293,7 @@ export function createVehicle(
         const w = createWheel(wheelR, 0.3, 'bus', {
           side: wx < 0 ? -1 : 1,
           materials: shared.vehicleMaterials,
+          includeBrake: false,
         });
         w.position.set(wx, wheelR, wz);
         body.add(w);
@@ -465,6 +466,7 @@ export function buildVehiclesAndContainers(
 
   const vehicleMaterials = getSharedVehicleMaterials(renderer ?? null, isSoftwareGl, {
     enableTransmission: false,
+    enableClearcoat: false,
   });
 
   const shared = {

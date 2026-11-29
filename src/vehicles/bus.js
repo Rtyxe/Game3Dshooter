@@ -126,7 +126,7 @@ export function createBus(options = {}) {
 
     // Flared wheel-arch eyebrows + rubber mudflaps + dark inner wheel-well liners
     for (const az of [frontAxleZ, rearAxleZ]) {
-      const flare = new THREE.TorusGeometry(archR * 1.02, 0.036, 6, 16, Math.PI);
+      const flare = new THREE.TorusGeometry(archR * 1.02, 0.036, 3, 8, Math.PI);
       flare.rotateY(Math.PI / 2);
       flare.translate(s * (halfW - 0.01), clearance + 0.02, az);
       trimGeos.push(flare);
@@ -350,12 +350,9 @@ export function createBus(options = {}) {
   roofShape.quadraticCurveTo(-rw, -rl, -rw + 0.14, -rl);
 
   const roofGeo = new THREE.ExtrudeGeometry(roofShape, {
-    depth: 0.1,
-    bevelEnabled: true,
-    bevelSegments: 3,
-    bevelSize: 0.045,
-    bevelThickness: 0.045,
-    curveSegments: 8,
+    depth: 0.14,
+    bevelEnabled: false,
+    curveSegments: 4,
   });
   roofGeo.rotateX(Math.PI / 2);
   roofGeo.translate(0, roofY + 0.14, 0);
@@ -366,7 +363,7 @@ export function createBus(options = {}) {
     const ac = new THREE.BoxGeometry(1.52, 0.24, 1.95);
     ac.translate(0, height - 0.02, acZ);
     trimGeos.push(ac);
-    const fanGrill = new THREE.CylinderGeometry(0.42, 0.42, 0.04, 12);
+    const fanGrill = new THREE.CylinderGeometry(0.42, 0.42, 0.04, 10);
     fanGrill.translate(0, height + 0.11, acZ);
     chromeGeos.push(fanGrill);
   }
@@ -376,7 +373,7 @@ export function createBus(options = {}) {
     paintGeos.push(hatch);
   }
   for (const s of [-1, 1]) {
-    const rRail = new THREE.CylinderGeometry(0.018, 0.018, length * 0.78, 8);
+    const rRail = new THREE.CylinderGeometry(0.018, 0.018, length * 0.78, 6);
     rRail.rotateX(Math.PI / 2);
     rRail.translate(s * (upperHalfW - 0.16), roofY + 0.22, 0.2);
     chromeGeos.push(rRail);
@@ -426,7 +423,7 @@ export function createBus(options = {}) {
   const curbArm = new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6);
   curbArm.rotateX(0.45);
   curbArm.translate(halfW + 0.08, roofY - 0.35, -halfL - 0.08);
-  const curbHead = new THREE.CylinderGeometry(0.08, 0.08, 0.05, 10);
+  const curbHead = new THREE.CylinderGeometry(0.08, 0.08, 0.05, 8);
   curbHead.rotateX(Math.PI / 3);
   curbHead.translate(halfW + 0.1, roofY - 0.42, -halfL - 0.16);
   trimGeos.push(curbArm, curbHead);
@@ -488,7 +485,7 @@ export function createBus(options = {}) {
   const dash = new THREE.BoxGeometry(0.95, 0.42, 0.45);
   dash.translate(-0.58, intFloorY + 0.42, -halfL + 0.55);
   intDarkGeos.push(dash);
-  const busWheel = new THREE.TorusGeometry(0.22, 0.024, 8, 18);
+  const busWheel = new THREE.TorusGeometry(0.22, 0.024, 5, 10);
   busWheel.rotateX(0.55);
   busWheel.translate(-0.58, intFloorY + 0.72, -halfL + 0.85);
   intDarkGeos.push(busWheel);
@@ -563,20 +560,20 @@ export function createBus(options = {}) {
   const rAxle = new THREE.CylinderGeometry(0.075, 0.075, width * 0.86, 8);
   rAxle.rotateZ(Math.PI / 2);
   rAxle.translate(0, wheelR, rearAxleZ);
-  const rDiff = new THREE.SphereGeometry(0.22, 10, 8);
+  const rDiff = new THREE.SphereGeometry(0.22, 8, 6);
   rDiff.translate(0, wheelR, rearAxleZ);
-  const dShaft = new THREE.CylinderGeometry(0.05, 0.05, Math.abs(rearAxleZ - frontAxleZ) * 0.86, 8);
+  const dShaft = new THREE.CylinderGeometry(0.05, 0.05, Math.abs(rearAxleZ - frontAxleZ) * 0.86, 6);
   dShaft.rotateX(Math.PI / 2);
   dShaft.translate(0, wheelR - 0.04, (frontAxleZ + rearAxleZ) * 0.5);
-  const fuelTank = new THREE.CylinderGeometry(0.24, 0.24, 1.45, 10);
+  const fuelTank = new THREE.CylinderGeometry(0.24, 0.24, 1.45, 8);
   fuelTank.rotateX(Math.PI / 2);
   fuelTank.translate(-0.78, railY + 0.02, -0.4);
   ucGeos.push(fAxle, rAxle, rDiff, dShaft, fuelTank);
 
-  const muffler = new THREE.CylinderGeometry(0.14, 0.14, 0.95, 10);
+  const muffler = new THREE.CylinderGeometry(0.14, 0.14, 0.95, 8);
   muffler.rotateX(Math.PI / 2);
   muffler.translate(0.65, railY - 0.02, rearAxleZ + 1.1);
-  const tailPipe = new THREE.CylinderGeometry(0.05, 0.05, 1.35, 8);
+  const tailPipe = new THREE.CylinderGeometry(0.05, 0.05, 1.35, 6);
   tailPipe.rotateX(Math.PI / 2);
   tailPipe.translate(0.65, railY - 0.04, halfL - 0.55);
   exGeos.push(muffler, tailPipe);
@@ -620,6 +617,8 @@ export function createBus(options = {}) {
       rimOnly,
       materials,
       includeBrake: false,
+      includeTreadBlocks: false,
+      detail: 'lod1',
     });
     innerRear.position.set(s * (halfW - wheelW * 1.48), wheelR, rearAxleZ);
     wheelsGroup.add(outerRear, innerRear);
@@ -678,9 +677,9 @@ export function createBus(options = {}) {
     lod1.add(ucMesh.clone());
   }
   for (const s of [-1, 1]) {
-    const fw = createWheel(wheelR, wheelW, 'bus', { side: s, rimOnly, materials, includeBrake: false });
+    const fw = createWheel(wheelR, wheelW, 'bus', { side: s, rimOnly, materials, includeBrake: false, includeTreadBlocks: false, detail: 'lod1' });
     fw.position.set(s * (halfW - wheelW * 0.45), wheelR, frontAxleZ);
-    const rw = createWheel(wheelR, wheelW, 'bus', { side: s, rimOnly, materials, includeBrake: false });
+    const rw = createWheel(wheelR, wheelW, 'bus', { side: s, rimOnly, materials, includeBrake: false, includeTreadBlocks: false, detail: 'lod1' });
     rw.position.set(s * (halfW - wheelW * 0.45), wheelR, rearAxleZ);
     lod1.add(fw, rw);
   }

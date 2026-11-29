@@ -88,12 +88,12 @@ export function buildProceduralBuilding(spec, index, matLib, signFactory, option
   const rand = seededRand(seed);
   const archetype = assignBuildingArchetype(index, spec);
   const { x, z } = spec;
-  const isBridge = (spec.baseY ?? 0) > 0;
-  const microEps = isBridge ? -0.06 : ((index % 5) - 2) * 0.012;
+  const isElevated = (spec.baseY ?? 0) > 0;
+  const microEps = isElevated ? -0.02 : ((index % 5) - 2) * 0.012;
   const w = Math.max(1.5, spec.w + microEps);
-  const d = Math.max(1.5, spec.d + (isBridge ? -0.14 : microEps));
-  const h = Math.max(1.5, spec.h + (isBridge ? -0.04 : ((index % 5) - 2) * 0.01));
-  const baseY = (spec.baseY ?? 0) + (isBridge ? 0.02 : 0);
+  const d = Math.max(1.5, spec.d + (isElevated ? -0.04 : microEps));
+  const h = Math.max(1.5, spec.h + (isElevated ? -0.02 : ((index % 5) - 2) * 0.01));
+  const baseY = (spec.baseY ?? 0) + (isElevated ? 0.01 : 0);
   const effSpec = { ...spec, w, d, h, baseY };
 
   const group = new THREE.Group();
@@ -118,10 +118,8 @@ export function buildProceduralBuilding(spec, index, matLib, signFactory, option
   const wallT = 0.5;
 
   // Solid bottom & top structural caps (inset inside walls & strictly below roof slab to avoid Z-fighting)
-  if (index !== 14) {
-    pushScaledBox(coreFloorRoofBucket, w - 0.56, 0.22, d - 0.56, x, baseY + 0.11, z, 0.2);
-  }
-  pushScaledBox(coreFloorRoofBucket, w - 0.56, 0.22, d - 0.56, x, baseY + h - 0.34, z, 0.2);
+  pushScaledBox(coreFloorRoofBucket, w - 0.62, 0.20, d - 0.62, x, baseY + 0.10, z, 0.2);
+  pushScaledBox(coreFloorRoofBucket, w - 0.62, 0.20, d - 0.62, x, baseY + h - 0.34, z, 0.2);
 
   const floorH = 3.45;
   const numFloors = Math.max(1, Math.min(4, Math.floor((h - 0.6) / floorH)));
@@ -295,12 +293,17 @@ export function buildProceduralBuilding(spec, index, matLib, signFactory, option
       }
     }
 
+    // Butt-joint E/W wall shells cleanly inside N/S shells so corners never share coplanar faces
+    const isEWWall = side === 'E' || side === 'W';
+    const wallSpan = isEWWall ? Math.max(0.5, basis.span - wallT * 2) : basis.span;
+    const clampedOpenings = openings.filter((op) => Math.abs(op.cx) + op.w * 0.5 <= wallSpan * 0.5 - 0.15);
+
     // Build closed solid 0.5m single-sided wall around all openings on this face
     buildFacadeWallFace({
-      span: basis.span,
+      span: wallSpan,
       wallH: h,
       wallT,
-      openings,
+      openings: clampedOpenings,
       faceCenter: faceWorldCenter,
       rotY: basis.rotY,
       wallBucket,

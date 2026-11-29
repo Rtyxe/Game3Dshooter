@@ -30,7 +30,7 @@ export function buildBuildingRoof(spec, archetype, matLib, options = {}) {
   const terracottaBucket = [];
 
   // 1. Roof slab + recessed tar/gravel surface patches + dust corner drifts
-  pushScaledBox(concreteBucket, w - 0.1, 0.22, d - 0.1, x, roofY - 0.11, z, 0.2);
+  pushScaledBox(concreteBucket, w - 0.24, 0.20, d - 0.24, x, roofY - 0.12, z, 0.2);
 
   const patchCount = 2 + Math.floor(rand() * 3);
   for (let p = 0; p < patchCount; p++) {
@@ -38,7 +38,7 @@ export function buildBuildingRoof(spec, archetype, matLib, options = {}) {
     const pd = Math.min(d * 0.45, 1.8 + rand() * 2.5);
     const px = x + (rand() - 0.5) * Math.max(0.5, w - pw - 1.0);
     const pz = z + (rand() - 0.5) * Math.max(0.5, d - pd - 1.0);
-    pushScaledBox(concreteBucket, pw, 0.04, pd, px, roofY + 0.02 + p * 0.012, pz, 0.4);
+    pushScaledBox(concreteBucket, pw, 0.04, pd, px, roofY + 0.005 + p * 0.015, pz, 0.4);
   }
 
   // 2. Varied Parapets: 'unfinished' (rebar + raw concrete stubs), 'crenellated' (merlons), or 'flat' coping

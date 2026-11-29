@@ -186,8 +186,8 @@ function countGroupTriangles(obj) {
 /**
  * Helper: builds an angled rectangular/tapered slab connecting bottom & top horizontal spans.
  */
-function createSlantedPanelGeometry(wBot, wTop, thick, yBot, yTop, zBot, zTop) {
-  const geo = new THREE.BoxGeometry(1, 1, 1, 4, 2, 2);
+function createSlantedPanelGeometry(wBot, wTop, thick, yBot, yTop, zBot, zTop, segX = 1, segY = 1, segZ = 1) {
+  const geo = new THREE.BoxGeometry(1, 1, 1, segX, segY, segZ);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const ux = pos.getX(i);
@@ -210,7 +210,7 @@ function createSlantedPanelGeometry(wBot, wTop, thick, yBot, yTop, zBot, zTop) {
 function createSlimPillarGeometry(p0, p1, radiusX = 0.028, radiusZ = 0.036) {
   const dir = new THREE.Vector3().subVectors(p1, p0);
   const len = dir.length();
-  const geo = new THREE.CylinderGeometry(radiusX * 0.92, radiusX, len, 10, 1);
+  const geo = new THREE.CylinderGeometry(radiusX * 0.92, radiusX, len, 6, 1);
   geo.scale(1, 1, radiusZ / radiusX);
 
   const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
@@ -228,11 +228,11 @@ function buildSideMirrorGeometries(sideSign, attachX, attachY, attachZ) {
   stalk.rotateZ(sideSign * 0.25);
   stalk.translate(attachX + sideSign * 0.04, attachY + 0.02, attachZ);
 
-  const housing = new THREE.SphereGeometry(0.068, 12, 10);
+  const housing = new THREE.SphereGeometry(0.068, 6, 4);
   housing.scale(1.18, 0.72, 0.68);
   housing.translate(attachX + sideSign * 0.115, attachY + 0.045, attachZ + 0.015);
 
-  const mirrorFace = new THREE.CircleGeometry(0.044, 12);
+  const mirrorFace = new THREE.CircleGeometry(0.044, 7);
   mirrorFace.scale(1.35, 0.85, 1);
   mirrorFace.translate(attachX + sideSign * 0.115, attachY + 0.045, attachZ + 0.056);
 
@@ -302,12 +302,9 @@ function buildGreenhouse({
   roofShape.quadraticCurveTo(-rw, -rl, -rw + 0.08, -rl);
 
   const roofGeo = new THREE.ExtrudeGeometry(roofShape, {
-    depth: 0.042,
-    bevelEnabled: true,
-    bevelSegments: 3,
-    bevelSize: 0.022,
-    bevelThickness: 0.022,
-    curveSegments: 10,
+    depth: 0.056,
+    bevelEnabled: false,
+    curveSegments: 4,
   });
   roofGeo.rotateX(Math.PI / 2);
   const rPos = roofGeo.attributes.position;
@@ -433,7 +430,7 @@ function buildGreenhouse({
 
   for (const s of [-1, 1]) {
     const makeSideWindow = (zStartB, zEndB, zStartT, zEndT) => {
-      const g = new THREE.BoxGeometry(0.01, 1, 1, 1, 2, 1);
+      const g = new THREE.BoxGeometry(0.01, 1, 1, 1, 1, 1);
       const pos = g.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const ux = pos.getX(i);
@@ -620,7 +617,7 @@ export function createCar(options = {}) {
 
     // Flared wheel-arch eyebrows + inner dark wheel-well liners + coil struts
     for (const az of [frontAxleZ, rearAxleZ]) {
-      const flare = new THREE.TorusGeometry(archR * 1.01, 0.026, 6, 16, Math.PI);
+      const flare = new THREE.TorusGeometry(archR * 1.01, 0.026, 3, 8, Math.PI);
       flare.rotateY(Math.PI / 2);
       flare.translate(s * (halfW - 0.015), spec.clearance + 0.02, az);
       if (isJeep || isPickup) trimGeos.push(flare);
@@ -734,7 +731,7 @@ export function createCar(options = {}) {
       handle.translate(s * (halfW + 0.012), spec.beltY - 0.12, handleZ);
       chromeGeos.push(handle);
 
-      const lock = new THREE.CylinderGeometry(0.009, 0.009, 0.02, 8);
+      const lock = new THREE.CylinderGeometry(0.009, 0.009, 0.02, 6);
       lock.rotateZ(Math.PI / 2);
       lock.translate(s * (halfW + 0.006), spec.beltY - 0.145, handleZ + 0.075);
       chromeGeos.push(lock);
@@ -773,7 +770,7 @@ export function createCar(options = {}) {
   }
 
   // Fuel filler door on right rear quarter
-  const fuelFlap = new THREE.CylinderGeometry(0.075, 0.075, 0.018, 12);
+  const fuelFlap = new THREE.CylinderGeometry(0.075, 0.075, 0.018, 8);
   fuelFlap.rotateZ(Math.PI / 2);
   fuelFlap.translate(halfW - 0.008, spec.beltY - 0.16, rearAxleZ + 0.28);
   paintGeos.push(fuelFlap);
@@ -801,6 +798,9 @@ export function createCar(options = {}) {
     spec.hoodY,
     -halfL + 0.06,
     hoodCornerZ - 0.02,
+    4,
+    1,
+    2,
   );
   const hPos = hoodPanel.attributes.position;
   for (let i = 0; i < hPos.count; i++) {
@@ -951,7 +951,7 @@ export function createCar(options = {}) {
     trimGeos.push(vBar);
   }
 
-  const badge = new THREE.CylinderGeometry(0.042, 0.042, 0.02, 14);
+  const badge = new THREE.CylinderGeometry(0.042, 0.042, 0.02, 8);
   badge.rotateX(Math.PI / 2);
   badge.translate(0, grilleY, grilleZ - 0.036);
   const badgeMesh = new THREE.Mesh(badge, materials.badgeMat);
@@ -966,7 +966,7 @@ export function createCar(options = {}) {
   bodyGroup.add(fPlate, rPlate);
 
   // Rear chrome exhaust tip
-  const exhaustTip = new THREE.CylinderGeometry(0.036, 0.034, 0.14, 12);
+  const exhaustTip = new THREE.CylinderGeometry(0.036, 0.034, 0.14, 8);
   exhaustTip.rotateX(Math.PI / 2);
   exhaustTip.translate(spec.width * 0.24, spec.clearance + 0.05, halfL + 0.06);
   chromeGeos.push(exhaustTip);
@@ -984,7 +984,7 @@ export function createCar(options = {}) {
     chromeGeos.push(bowl);
 
     // Sculpted round projector bulb inset + rectangular lens
-    const proj = new THREE.CylinderGeometry(0.045, 0.045, 0.035, 12);
+    const proj = new THREE.CylinderGeometry(0.045, 0.045, 0.035, 8);
     proj.rotateX(Math.PI / 2);
     proj.translate(lx - s * 0.04, spec.noseY - 0.1, -halfL - 0.01);
     headGeos.push(proj);
@@ -994,7 +994,7 @@ export function createCar(options = {}) {
     headGeos.push(hLens);
 
     // Lower bumper fog light
-    const fog = new THREE.CylinderGeometry(0.04, 0.04, 0.025, 10);
+    const fog = new THREE.CylinderGeometry(0.04, 0.04, 0.025, 8);
     fog.rotateX(Math.PI / 2);
     fog.translate(s * (halfW - 0.28), spec.clearance + 0.12, -halfL - 0.115);
     headGeos.push(fog);
@@ -1215,10 +1215,10 @@ export function createCar(options = {}) {
   };
   applyPosture(lod0);
 
-  // LOD1: medium distance (exterior + simplified wheels without 3D tread blocks, interior, or crack layers)
+  // LOD1: medium distance (exterior + simplified LOD1 wheels without tread blocks, interior, or crack layers)
   const lod1 = new THREE.Group();
   lod1.name = 'lod1_medium';
-  lod1.add(paintMesh.clone(), trimMesh.clone(), rubberMesh.clone());
+  lod1.add(paintMesh.clone(), trimMesh.clone());
   for (const wp of wheelPositions) {
     if (condition === 'on_blocks') break;
     if (condition === 'wrecked' && wp.side > 0 && wp.z < 0) continue;
@@ -1228,6 +1228,7 @@ export function createCar(options = {}) {
       materials,
       includeBrake: false,
       includeTreadBlocks: false,
+      detail: 'lod1',
     });
     lw.position.set(wp.x, spec.wheelR, wp.z);
     lod1.add(lw);
@@ -1252,8 +1253,8 @@ export function createCar(options = {}) {
 
   const lod = new THREE.LOD();
   lod.addLevel(lod0, 0);
-  lod.addLevel(lod1, 32);
-  lod.addLevel(lod2, 74);
+  lod.addLevel(lod1, 24);
+  lod.addLevel(lod2, 60);
   root.add(lod);
 
   const shadowPlane = new THREE.Mesh(

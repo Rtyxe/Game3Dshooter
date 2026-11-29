@@ -284,8 +284,8 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
   disposables.push(duneGeo);
 
   // 3. Raised Sidewalks, Chamfered Stone Curb Stones & Terrain-Conforming Drainage Gutters
-  const curbGeo = new THREE.BoxGeometry(1, 0.16, 1);
-  const curbEdgeGeo = new THREE.BoxGeometry(1.92, 0.19, 0.18);
+  const curbGeo = new THREE.BoxGeometry(1, 0.22, 1);
+  const curbEdgeGeo = new THREE.BoxGeometry(1.92, 0.24, 0.18);
   const gutterMat = matLib.darkConcreteMat.clone();
   gutterMat.polygonOffset = true;
   gutterMat.polygonOffsetFactor = -1;
@@ -295,7 +295,7 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
   const curbs = [
     [-44, -5.3, 76, 1.25],
     [-44, 5.3, 76, 1.25],
-    [-54, -37.8, 70, 1.05],
+    [-54, -37.55, 70, 1.0],
     [-54, -31.7, 70, 1.05],
     [-44, 29.4, 76, 1.05],
     [-44, 36.1, 76, 1.05],
@@ -309,10 +309,10 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     m.castShadow = true;
     group.add(m);
 
-    // Individual granite curb blocks along street edge + terrain-conforming dark gutter strip
+    // Individual granite curb blocks cleanly outside sidewalk edge + terrain-conforming dark gutter strip
     const edgeDir = zc < 0 ? 1 : -1;
-    const edgeZ = zc + edgeDir * (width * 0.5 - 0.07);
-    const gutterZ = edgeZ + edgeDir * 0.24;
+    const edgeZ = zc + edgeDir * (width * 0.5 + 0.09);
+    const gutterZ = edgeZ + edgeDir * 0.27;
     const gutterSegs = Math.max(8, Math.ceil(len / 2.0));
     const gutterGeo = new THREE.PlaneGeometry(len, 0.34, gutterSegs, 1);
     gutterGeo.rotateX(-Math.PI / 2);
@@ -321,7 +321,7 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     for (let vi = 0; vi < gPos.count; vi++) {
       const wx = cxGutter + gPos.getX(vi);
       const wz = gutterZ + gPos.getZ(vi);
-      gPos.setY(vi, groundHeightAt(wx, wz) + 0.018);
+      gPos.setY(vi, groundHeightAt(wx, wz) + 0.014);
     }
     gutterGeo.computeVertexNormals();
     const gutter = new THREE.Mesh(gutterGeo, gutterMat);
@@ -331,7 +331,7 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     disposables.push(gutterGeo);
 
     for (let cx = xStart + 1.0; cx < xStart + len - 0.5; cx += 2.0) {
-      curbEdgeSpecs.push({ x: cx, y: 0.095 + (rand() - 0.5) * 0.012, z: edgeZ, ry: (rand() - 0.5) * 0.018 });
+      curbEdgeSpecs.push({ x: cx, y: 0.09 + (rand() - 0.5) * 0.012, z: edgeZ, ry: (rand() - 0.5) * 0.018 });
     }
   }
   const curbEdgeInst = new THREE.InstancedMesh(curbEdgeGeo, matLib.concreteMat, curbEdgeSpecs.length);
@@ -396,21 +396,21 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     roughness: 0.92,
     depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
   });
   const dashGeo = new THREE.PlaneGeometry(2.4, 0.16);
   dashGeo.rotateX(-Math.PI / 2);
   for (let x = -40; x <= 30; x += 5.5) {
     const dash = new THREE.Mesh(dashGeo, lineMat);
-    dash.position.set(x, sampleMaxGround(x, 0, 1.2, 0.08) + 0.026, 0);
+    dash.position.set(x, sampleMaxGround(x, 0, 1.2, 0.08) + 0.022, 0);
     group.add(dash);
   }
   const crossGeo = new THREE.PlaneGeometry(1.7, 0.42);
   crossGeo.rotateX(-Math.PI / 2);
   for (let z = -3.5; z <= 3.5; z += 1.0) {
     const st = new THREE.Mesh(crossGeo, lineMat);
-    st.position.set(31.2, sampleMaxGround(31.2, z, 0.85, 0.21) + 0.026, z);
+    st.position.set(31.2, sampleMaxGround(31.2, z, 0.85, 0.21) + 0.022, z);
     group.add(st);
   }
   const patchGeo = new THREE.CylinderGeometry(0.95, 1.05, 0.036, 10);
@@ -421,7 +421,7 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     [22, 1.1, 1.5, 1.0],
   ]) {
     const patch = new THREE.Mesh(patchGeo, matLib.darkConcreteMat);
-    patch.position.set(px, sampleMaxGround(px, pz, sx * 0.9, sz * 0.9) + 0.015, pz);
+    patch.position.set(px, sampleMaxGround(px, pz, sx * 0.9, sz * 0.9) + 0.014, pz);
     patch.scale.set(sx, 1, sz);
     patch.receiveShadow = true;
     group.add(patch);
@@ -438,7 +438,7 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     [-25.5, -32.2, 1.4, 0.7],
   ]) {
     const p = new THREE.Mesh(puddleGeo, matLib.puddleMat);
-    p.position.set(px, sampleMaxGround(px, pz, sx * 0.95, sz * 0.95) + 0.034, pz);
+    p.position.set(px, sampleMaxGround(px, pz, sx * 0.95, sz * 0.95) + 0.042, pz);
     p.scale.set(sx, 1, sz);
     group.add(p);
   }

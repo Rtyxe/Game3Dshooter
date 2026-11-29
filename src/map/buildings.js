@@ -346,8 +346,26 @@ export function buildBuildings(texLib, matLib, options = {}) {
     const corniceH = isEW ? 0.22 : 0.20;
 
     pushScaledBox(wallBuckets[bIdx], effW, effH, effD, w.x, effH / 2, w.z, 0.22);
-    pushScaledBox(plinthBucket, effW + 0.14, plinthH, effD + 0.14, w.x, plinthH * 0.5, w.z, 0.28);
-    pushScaledBox(corniceBucket, effW + 0.22, corniceH, effD + 0.22, w.x, effH + corniceH * 0.5, w.z, 0.25);
+    pushScaledBox(
+      plinthBucket,
+      isEW ? effW : effW + 0.14,
+      plinthH,
+      isEW ? effD + 0.14 : effD,
+      w.x,
+      plinthH * 0.5,
+      w.z,
+      0.28,
+    );
+    pushScaledBox(
+      corniceBucket,
+      isEW ? effW : effW + 0.22,
+      corniceH,
+      isEW ? effD + 0.22 : effD,
+      w.x,
+      effH + corniceH * 0.5,
+      w.z,
+      0.25,
+    );
 
     const len = isEW ? effW : effD;
     if (len >= 12) {

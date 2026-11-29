@@ -18,8 +18,9 @@ import { CameraMode, PlayerController, PlayerHudSnapshot } from './player';
 import { createDevObjectEditor, DevObjectCategory, DevObjectInfo } from './devEditor';
 import { PoseId } from '../character/characterSpec';
 import { OperativeSnapshot, OperativeSpawnConfig } from '../entities/operativeActor';
-import { OperativeManager } from '../entities/operativeManager';
+import type { OperativeManager } from '../entities/operativeManager';
 import { FinishId, WeaponId } from '../weapons/weaponSpec';
+import { WeaponAssetPool } from '../weapons/weaponFactory';
 import { PlayerWeaponHudSnapshot, PlayerWeaponViewmodel } from './viewmodel';
 
 export type {
@@ -183,13 +184,12 @@ export async function createMapEngine(
   const propsRes = buildPropsAndAtmosphere(texLib);
   scene.add(propsRes.group);
 
-  callbacks.onLoadProgress(92, 'Deploying tactical SAS & Phoenix operative squads...');
+  callbacks.onLoadProgress(92, 'Preparing first-person weapon viewmodel...');
   await yieldFrame();
-  const operativeManager = new OperativeManager(texLib.maxAniso, isSoftwareGl);
-  operativeManager.spawnDefaultSquads();
-  scene.add(operativeManager.group);
+  const weaponPool = new WeaponAssetPool(texLib.maxAniso);
+  const operativeManager = null as OperativeManager | null;
   scene.add(camera);
-  const viewmodel = new PlayerWeaponViewmodel(camera, operativeManager.weaponPool);
+  const viewmodel = new PlayerWeaponViewmodel(camera, weaponPool);
 
   callbacks.onLoadProgress(95, 'Calibrating lighting, LOD & post-processing...');
   await yieldFrame();
@@ -265,7 +265,7 @@ export async function createMapEngine(
         lod1: lodCounts.lod1,
         lod2: lodCounts.lod2,
       },
-      operativeManager.getSnapshots(),
+      operativeManager ? operativeManager.getSnapshots() : [],
       viewmodel.getSnapshot(),
     );
   };
@@ -409,7 +409,7 @@ export async function createMapEngine(
       lookDeltaY: lookDeltaY * 160,
     });
 
-    if (!paused && !isSoftwareGl) {
+    if (!paused && !isSoftwareGl && operativeManager) {
       operativeManager.update(dt, elapsed);
     }
     const camMoved =
@@ -418,12 +418,17 @@ export async function createMapEngine(
 
     let didRender = false;
     if (!isSoftwareGl || swDirty || camMoved || vmAnimating) {
-      if (!paused && isSoftwareGl) {
-        operativeManager.update(dt, elapsed);
+      if (!paused) {
+        if (isSoftwareGl && operativeManager) {
+          operativeManager.update(dt, elapsed);
+        }
+        propsRes.update(elapsed, dt);
+        sitesRes.update(elapsed);
+        lightingRig.updateSky(elapsed);
+        if (vehiclesRes.craneBeacon) {
+          vehiclesRes.craneBeacon.visible = Math.sin(elapsed * 4.5) > 0.15;
+        }
       }
-      propsRes.update(elapsed, dt);
-      sitesRes.update(elapsed);
-      lightingRig.updateSky(elapsed);
       lodCounts = lodManager.updateLOD(camera.position);
 
       if (camMoved) {
@@ -432,10 +437,6 @@ export async function createMapEngine(
 
       const snap = player.getSnapshot();
       audio.update(dt, elapsed, snap.zone, snap.y);
-
-      if (vehiclesRes.craneBeacon) {
-        vehiclesRes.craneBeacon.visible = Math.sin(elapsed * 4.5) > 0.15;
-      }
 
       lightingRig.render(scene, camera, elapsed, paused);
       lastCamPos.copy(camera.position);
@@ -628,8 +629,9 @@ export async function createMapEngine(
     restoreAllDevObjects: () => devEditor.restoreAll(),
     setDevPersist: (enabled: boolean) => devEditor.setPersist(enabled),
     getDevPersist: () => devEditor.getPersist(),
-    getOperatives: () => operativeManager.getSnapshots(),
+    getOperatives: () => (operativeManager ? operativeManager.getSnapshots() : []),
     setOperativePose: (id: string, poseId: PoseId) => {
+      if (!operativeManager) return false;
       const ok = operativeManager.setOperativePose(id, poseId);
       if (ok) {
         operativeManager.update(0, clock.elapsedTime);
@@ -639,6 +641,7 @@ export async function createMapEngine(
       return ok;
     },
     setOperativeWeapon: (id: string, weaponId: WeaponId, finish?: FinishId) => {
+      if (!operativeManager) return false;
       const ok = operativeManager.setOperativeWeapon(id, weaponId, finish);
       if (ok) {
         operativeManager.update(0, clock.elapsedTime);
@@ -648,12 +651,16 @@ export async function createMapEngine(
       return ok;
     },
     spawnOperative: (config: OperativeSpawnConfig) => {
+      if (!operativeManager) {
+        throw new Error('Operative squads are disabled on the map preview.');
+      }
       const actor = operativeManager.spawnOperative(config);
       renderImmediate();
       emitHud();
       return actor.getSnapshot();
     },
     removeOperative: (id: string) => {
+      if (!operativeManager) return false;
       const ok = operativeManager.removeOperative(id);
       if (ok) {
         renderImmediate();
@@ -714,7 +721,8 @@ export async function createMapEngine(
       audio.dispose();
       lightingRig.dispose();
       viewmodel.dispose();
-      operativeManager.dispose();
+      operativeManager?.dispose();
+      weaponPool.dispose();
 
       for (const d of texLib.disposables) d.dispose();
       for (const d of buildingsRes.disposables) d.dispose();

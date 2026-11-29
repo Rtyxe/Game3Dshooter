@@ -19,21 +19,21 @@ export function buildSewers(matLib) {
   const wallMat = matLib.sewerWallMat;
   const concreteMat = matLib.darkConcreteMat;
 
-  const sideWalkW = 1.85;
-  const leftWalk = new THREE.Mesh(new THREE.BoxGeometry(39.5, 0.2, sideWalkW), floorMat);
-  leftWalk.position.set(-4.5, -3.25, 38.5 + sideWalkW * 0.5);
+  const sideWalkW = 1.72;
+  const leftWalk = new THREE.Mesh(new THREE.BoxGeometry(25.4, 0.2, sideWalkW), floorMat);
+  leftWalk.position.set(-4.5, -3.26, 38.52 + sideWalkW * 0.5);
   leftWalk.receiveShadow = true;
-  const rightWalk = new THREE.Mesh(new THREE.BoxGeometry(39.5, 0.2, sideWalkW), floorMat);
-  rightWalk.position.set(-4.5, -3.25, 43.5 - sideWalkW * 0.5);
+  const rightWalk = new THREE.Mesh(new THREE.BoxGeometry(25.4, 0.2, sideWalkW), floorMat);
+  rightWalk.position.set(-4.5, -3.26, 43.48 - sideWalkW * 0.5);
   rightWalk.receiveShadow = true;
 
   // Recessed central drainage trough & grate bridge plates
-  const troughFloor = new THREE.Mesh(new THREE.BoxGeometry(39.5, 0.2, 1.5), matLib.puddleMat);
+  const troughFloor = new THREE.Mesh(new THREE.BoxGeometry(25.4, 0.16, 1.44), matLib.puddleMat);
   troughFloor.position.set(-4.5, -3.32, 41);
   group.add(leftWalk, rightWalk, troughFloor);
   disposables.push(leftWalk.geometry, rightWalk.geometry, troughFloor.geometry);
 
-  const gratePlateGeo = new THREE.BoxGeometry(1.6, 0.04, 1.45);
+  const gratePlateGeo = new THREE.BoxGeometry(1.6, 0.04, 1.44);
   for (let gx = -16; gx <= 7; gx += 4.6) {
     const gr = new THREE.Mesh(gratePlateGeo, matLib.rustySteelMat);
     gr.position.set(gx, -3.19, 41);
@@ -42,29 +42,29 @@ export function buildSewers(matLib) {
   }
   disposables.push(gratePlateGeo);
 
-  // 2. Tunnel Masonry Side Walls (world-scaled UVs) & Ground Cover Roof Slab
-  const sWallGeo = new THREE.BoxGeometry(40, 3.25, 0.42);
+  // 2. Tunnel Masonry Side Walls (kept strictly below Y=0 ground & curbs) & Buried Roof Slab
+  const sWallGeo = new THREE.BoxGeometry(40, 3.14, 0.42);
   const sUv = sWallGeo.attributes.uv;
   const sPos = sWallGeo.attributes.position;
   const sNorm = sWallGeo.attributes.normal;
   for (let i = 0; i < sUv.count; i++) {
     const nz = Math.abs(sNorm.getZ(i));
     if (nz > 0.5) {
-      sUv.setXY(i, (sPos.getX(i) + 20) * 0.28, (sPos.getY(i) + 1.625) * 0.32);
+      sUv.setXY(i, (sPos.getX(i) + 20) * 0.28, (sPos.getY(i) + 1.57) * 0.32);
     } else {
-      sUv.setXY(i, sPos.getZ(i) * 0.28, (sPos.getY(i) + 1.625) * 0.32);
+      sUv.setXY(i, sPos.getZ(i) * 0.28, (sPos.getY(i) + 1.57) * 0.32);
     }
   }
   const sWallN = new THREE.Mesh(sWallGeo, wallMat);
-  sWallN.position.set(-4.5, -1.62, 38.28);
+  sWallN.position.set(-4.5, -1.64, 38.28);
   sWallN.receiveShadow = true;
   const sWallS = new THREE.Mesh(sWallGeo, wallMat);
-  sWallS.position.set(-4.5, -1.62, 43.72);
+  sWallS.position.set(-4.5, -1.64, 43.72);
   sWallS.receiveShadow = true;
 
-  const ceilGeo = new THREE.BoxGeometry(26.2, 0.36, 5.6);
+  const ceilGeo = new THREE.BoxGeometry(26.2, 0.26, 5.4);
   const ceil = new THREE.Mesh(ceilGeo, concreteMat);
-  ceil.position.set(-4.5, -0.18, 41);
+  ceil.position.set(-4.5, -0.20, 41);
   ceil.receiveShadow = true;
   group.add(sWallN, sWallS, ceil);
   disposables.push(sWallGeo, ceilGeo);
@@ -188,16 +188,16 @@ export function buildSewers(matLib) {
   }
   disposables.push(puddleGeo);
 
-  // 6. Caged Ceiling Lights (flickering!) + Dripping Water Droplets
+  // 6. Caged Ceiling Lights (single central PointLight for shader perf + 3 glowing caged fixtures)
   const lampBulbMat = new THREE.MeshBasicMaterial({ color: '#CBE9BD' });
   const lampGeo = new THREE.SphereGeometry(0.12, 8, 8);
   const cageGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.18, 8, 1, true);
-  for (const lx of [-13, -4.5, 4]) {
-    const pLight = new THREE.PointLight('#9BD69C', 5.2, 14.5, 1.65);
-    pLight.position.set(lx, -0.78, 41);
-    group.add(pLight);
-    sewerLights.push(pLight);
+  const centralLight = new THREE.PointLight('#9BD69C', 5.8, 24.0, 1.35);
+  centralLight.position.set(-4.5, -0.78, 41);
+  group.add(centralLight);
+  sewerLights.push(centralLight);
 
+  for (const lx of [-13, -4.5, 4]) {
     const cage = new THREE.Mesh(cageGeo, matLib.wroughtIronMat);
     cage.position.set(lx, -0.42, 41);
     const bulb = new THREE.Mesh(lampGeo, lampBulbMat);
@@ -226,10 +226,10 @@ export function buildSewers(matLib) {
   disposables.push(lampBulbMat, lampGeo, cageGeo, dropGeo, dropMat);
 
   const update = (elapsed) => {
-    // Flicker middle sewer lamp subtly
-    if (sewerLights.length > 1) {
-      const f = 0.85 + 0.15 * Math.sin(elapsed * 19.0) * Math.sin(elapsed * 7.3);
-      sewerLights[1].intensity = 5.2 * (Math.sin(elapsed * 3.1) > 0.92 ? 0.55 : f);
+    // Flicker sewer lamp subtly
+    if (sewerLights.length > 0) {
+      const f = 0.88 + 0.12 * Math.sin(elapsed * 19.0) * Math.sin(elapsed * 7.3);
+      sewerLights[0].intensity = 5.8 * (Math.sin(elapsed * 3.1) > 0.92 ? 0.62 : f);
     }
     // Animate dripping water droplets down to floor puddle (-3.15)
     for (const d of dripDrops) {

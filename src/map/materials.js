@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DUST_COLORS } from './textures.js';
 import { createCrackTexture } from '../vehicles/glass.js';
+import { getQualityPreset } from '../core/quality.js';
 
 /**
  * High-Contrast Dust-2 PBR Material & GLSL Shader Library (src/map/materials.js)
@@ -328,7 +329,7 @@ export function applyWindSwayShader(mat, windUniforms, amp = 0.05) {
 
 export function buildMaterialLibrary(texLib, opts = {}) {
   const { quality = 'high', isSoftwareGl = false, enableTransmission = false } = opts;
-  const enablePom = !isSoftwareGl && (quality === 'high' || quality === 'ultra');
+  const enablePom = !isSoftwareGl && Boolean(getQualityPreset(quality).pom);
   const disposables = [];
   const windUniforms = { uWindTime: { value: 0 } };
 
@@ -529,34 +530,43 @@ export function buildMaterialLibrary(texLib, opts = {}) {
     acGrilleMat,
   );
 
-  // 4. Physical Window Glass, Cracked Glass & Deep Shadowed Room Interiors
+  // 4. Window Glass, Cracked Glass & Deep Shadowed Room Interiors
   const useTransmission = !isSoftwareGl && enableTransmission;
-  const windowGlassMat = new THREE.MeshPhysicalMaterial({
-    color: '#223338',
-    roughness: 0.05,
-    metalness: 0.14,
-    ior: 1.5,
-    reflectivity: 0.94,
-    envMapIntensity: 1.45,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    transmission: useTransmission ? 0.78 : 0,
-    thickness: useTransmission ? 0.04 : 0,
-    transparent: true,
-    opacity: useTransmission ? 1.0 : 0.36,
-    depthWrite: false,
-  });
+  const usePhysicalClearcoat = !isSoftwareGl && quality === 'ultra';
+  const windowGlassMat = useTransmission || usePhysicalClearcoat
+    ? new THREE.MeshPhysicalMaterial({
+        color: '#223338',
+        roughness: 0.05,
+        metalness: 0.14,
+        ior: 1.5,
+        reflectivity: 0.94,
+        envMapIntensity: 1.45,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        transmission: useTransmission ? 0.78 : 0,
+        thickness: useTransmission ? 0.04 : 0,
+        transparent: true,
+        opacity: useTransmission ? 1.0 : 0.36,
+        depthWrite: false,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: '#223338',
+        roughness: 0.08,
+        metalness: 0.2,
+        envMapIntensity: 1.35,
+        transparent: true,
+        opacity: 0.38,
+        depthWrite: false,
+      });
 
   const crackSet = createCrackTexture(256, 2, 709, { glassType: 'laminated', mode: 'cracked', strength: 1.1 });
-  const crackedGlassMat = new THREE.MeshPhysicalMaterial({
+  const crackedGlassMat = new THREE.MeshStandardMaterial({
     color: '#FFFFFF',
     map: crackSet?.map || null,
     alphaMap: crackSet?.alphaMap || null,
     normalMap: crackSet?.normalMap || null,
     roughness: 0.2,
     metalness: 0.04,
-    ior: 1.5,
-    clearcoat: 0.85,
     transparent: true,
     opacity: 0.92,
     depthWrite: false,
@@ -628,20 +638,33 @@ export function buildMaterialLibrary(texLib, opts = {}) {
     metalness: 0.05,
     side: THREE.FrontSide,
   });
-  const puddleMat = new THREE.MeshPhysicalMaterial({
-    color: '#2C3836',
-    roughness: 0.05,
-    metalness: 0.1,
-    ior: 1.33,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    transparent: true,
-    opacity: 0.86,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -3,
-  });
+  const puddleMat = usePhysicalClearcoat
+    ? new THREE.MeshPhysicalMaterial({
+        color: '#2C3836',
+        roughness: 0.05,
+        metalness: 0.1,
+        ior: 1.33,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        transparent: true,
+        opacity: 0.86,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -6,
+        polygonOffsetUnits: -6,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: '#2C3836',
+        roughness: 0.06,
+        metalness: 0.18,
+        envMapIntensity: 1.35,
+        transparent: true,
+        opacity: 0.86,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -6,
+        polygonOffsetUnits: -6,
+      });
   disposables.push(roadSplatMat, sidewalkMat, desertRockMat, sewerFloorMat, sewerWallMat, puddleMat);
 
   // 6. Awnings, Terracotta & Foliage

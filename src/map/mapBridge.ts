@@ -25,13 +25,13 @@ export interface TextureLibrary {
   desertFloorMat: THREE.MeshStandardMaterial;
   sewerFloorMat: THREE.MeshStandardMaterial;
   sewerWallMat: THREE.MeshStandardMaterial;
-  puddleMat: THREE.MeshPhysicalMaterial;
+  puddleMat: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
   woodMat: THREE.MeshStandardMaterial;
   crateWoodMat: THREE.MeshStandardMaterial;
   crateMetalMat: THREE.MeshStandardMaterial;
   tealShutterMat: THREE.MeshStandardMaterial;
   blueShutterMat: THREE.MeshStandardMaterial;
-  darkGlassMat: THREE.MeshPhysicalMaterial;
+  darkGlassMat: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
   concreteBarrierMat: THREE.MeshStandardMaterial;
   rustySteelMat: THREE.MeshStandardMaterial;
   cleanSteelMat: THREE.MeshStandardMaterial;

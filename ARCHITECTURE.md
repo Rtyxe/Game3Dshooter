@@ -161,11 +161,11 @@ WeaponAssetPool / CharacterAssetPool / MapBridge   (процедурная 3D-г
 1. `createMapEngine(mountEl, callbacks)` поэтапно (с паузами `yieldFrame()`, чтобы не блокировать прогресс-бар загрузки) строит:
    - текстурную библиотеку `buildTextureLibrary()`,
    - здания `buildBuildings()`, землю/сайты/подземку `buildSitesAndGround()`, транспорт `buildVehiclesAndContainers()`, пропы `buildPropsAndAtmosphere()`,
-   - `OperativeManager` (спавн `DEFAULT_TACTICAL_DEPLOYMENT`: по 3 оперативника SAS и Phoenix с разным оружием `m4`, `ssg08`, `usp`, `ak47`, `ak15`, `akr`),
+   - `WeaponAssetPool` для выдачи 3D-моделей оружия (при этом `OperativeManager` остаётся опциональным и по умолчанию карта загружается без предустановленных ботов/отрядов),
    - `PlayerWeaponViewmodel`, прикреплённый к камере.
 2. Внутри `requestAnimationFrame`:
    - обновляется `PlayerController` (коллизии AABB, рампы, подземка `Sewers`, захват мыши),
-   - обновляются оперативники (`operativeManager.update(dt, elapsed)`),
+   - при наличии активного `operativeManager` обновляются оперативники (`operativeManager.update(dt, elapsed)`),
    - обновляется `PlayerWeaponViewmodel` (покачивание при ходьбе/спринте, смещение от мыши, центрирование при зуме `Z`, отдача, перезарядка),
    - рендерится сцена через композитор постобработки,
    - раз в кадр/тик отдаётся снапшот в React (`onHudUpdate(hud, stats, operatives, playerWeapon)`).

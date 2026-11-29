@@ -797,6 +797,7 @@ function MapArenaView({
                 </div>
               </div>
 
+              {operatives.length > 0 && (
               <div>
                 <div className="mb-1 text-[10px] font-bold tracking-wider text-[#C9A56B]">
                   DEPLOYED OPERATIVES ({operatives.length})
@@ -847,6 +848,7 @@ function MapArenaView({
                   ))}
                 </div>
               </div>
+              )}
 
               <div>
                 <div className="mb-1 text-[10px] font-bold tracking-wider text-[#C9A56B]">
