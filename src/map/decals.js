@@ -25,8 +25,8 @@ export function buildDecalsAndRubble(texLib, matLib) {
       roughness: opts.roughness ?? 0.85,
       metalness: opts.metalness ?? 0.04,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
     });
     disposables.push(mat);
     return mat;
@@ -60,17 +60,28 @@ export function buildDecalsAndRubble(texLib, matLib) {
     group.add(inst);
   };
 
-  // 1. Bullet Impact Clusters on combat cover walls & corners
+  const sampleMaxGround = (cx, cz, half) => {
+    let maxY = groundHeightAt(cx, cz);
+    for (const ox of [-half, 0, half]) {
+      for (const oz of [-half, 0, half]) {
+        const y = groundHeightAt(cx + ox, cz + oz);
+        if (y > maxY) maxY = y;
+      }
+    }
+    return maxY;
+  };
+
+  // 1. Bullet Impact Clusters on combat cover walls & corners (strictly proud of wall faces & clear of pilasters)
   const bulletSpecs = [];
   const bulletHotspots = [
-    [-27, 1.55, -7.95, 0],
-    [-7, 1.65, -6.2, 0],
-    [33.0, 1.85, -4.9, -Math.PI / 2],
-    [-42.0, 1.45, -17.95, 0],
-    [-33.5, 1.6, 5.95, Math.PI],
-    [11.8, 1.5, 5.95, Math.PI],
-    [53.4, 1.8, -36, -Math.PI / 2],
-    [-58.0, 1.6, 12.2, Math.PI / 2],
+    [-27, 1.55, -6.94, 0],
+    [-7, 1.65, -6.18, 0],
+    [32.92, 1.85, -6.8, -Math.PI / 2],
+    [-42.0, 1.45, -6.22, 0],
+    [-33.5, 1.6, 5.93, Math.PI],
+    [11.8, 1.5, 5.93, Math.PI],
+    [53.43, 1.8, -33.2, -Math.PI / 2],
+    [-62.0, 1.6, 8.32, 0],
   ];
   for (const [hx, hy, hz, rotY] of bulletHotspots) {
     for (let k = 0; k < 5; k++) {
@@ -102,7 +113,7 @@ export function buildDecalsAndRubble(texLib, matLib) {
     sootMat,
     sootGround.map(([x, z, sc]) => ({
       x,
-      y: groundHeightAt(x, z) + 0.028,
+      y: sampleMaxGround(x, z, sc * 0.45) + 0.032,
       z,
       rx: -Math.PI / 2,
       rz: rand() * Math.PI * 2,
@@ -124,7 +135,7 @@ export function buildDecalsAndRubble(texLib, matLib) {
     oilMat,
     oilSpots.map(([x, z, sc]) => ({
       x,
-      y: groundHeightAt(x, z) + 0.025,
+      y: sampleMaxGround(x, z, sc * 0.42) + 0.028,
       z,
       rx: -Math.PI / 2,
       rz: rand() * Math.PI * 2,
@@ -135,18 +146,18 @@ export function buildDecalsAndRubble(texLib, matLib) {
 
   // 4. Water Drip Streaks & Rust Stains under window sills & AC units + Cracks + Posters
   const dripSpecs = [
-    { x: -24, y: 2.3, z: -7.96, ry: 0, sx: 0.9, sy: 1.4 },
+    { x: -24, y: 2.3, z: -6.94, ry: 0, sx: 0.9, sy: 1.4 },
     { x: -12, y: 2.4, z: -6.18, ry: 0, sx: 0.95, sy: 1.35 },
-    { x: -30, y: 2.3, z: 5.96, ry: Math.PI, sx: 0.9, sy: 1.4 },
-    { x: -42, y: 2.5, z: -40.96, ry: 0, sx: 1.0, sy: 1.5 },
+    { x: -30, y: 2.3, z: 5.93, ry: Math.PI, sx: 0.9, sy: 1.4 },
+    { x: -42, y: 2.5, z: -40.94, ry: 0, sx: 1.0, sy: 1.5 },
     { x: 11, y: 2.2, z: 14.46, ry: 0, sx: 0.85, sy: 1.3 },
   ];
   addDecalInstances(dripMat, dripSpecs);
 
   const rustSpecs = [
-    { x: -20, y: 1.4, z: -7.96, ry: 0, sx: 0.75, sy: 0.9 },
-    { x: 54.0, y: 1.5, z: 22.0, ry: -Math.PI / 2, sx: 0.85, sy: 1.1 },
-    { x: 38.0, y: 0.8, z: -34.0, ry: 0, sx: 1.2, sy: 0.9 },
+    { x: -21.8, y: 1.4, z: -7.94, ry: 0, sx: 0.75, sy: 0.9 },
+    { x: 52.0, y: 1.6, z: 17.46, ry: 0, sx: 0.85, sy: 1.1 },
+    { x: 53.43, y: 1.3, z: -31.0, ry: -Math.PI / 2, sx: 1.1, sy: 0.9 },
   ];
   addDecalInstances(rustMat, rustSpecs);
 
@@ -154,24 +165,25 @@ export function buildDecalsAndRubble(texLib, matLib) {
   for (let i = 0; i < 16; i++) {
     const cx = -42 + rand() * 72;
     const cz = -4 + rand() * 8;
+    const sz = 2.2 + rand() * 1.6;
     crackSpecs.push({
       x: cx,
-      y: groundHeightAt(cx, cz) + 0.024,
+      y: sampleMaxGround(cx, cz, sz * 0.45) + 0.026,
       z: cz,
       rx: -Math.PI / 2,
       rz: rand() * Math.PI * 2,
-      sx: 2.2 + rand() * 1.6,
-      sy: 2.2 + rand() * 1.6,
+      sx: sz,
+      sy: sz,
     });
   }
   addDecalInstances(crackMat, crackSpecs);
 
   const posterSpecs = [
-    { x: -21.2, y: 1.85, z: -7.95, ry: 0, sx: 0.72, sy: 0.94 },
-    { x: -11.0, y: 1.75, z: -6.2, ry: 0, sx: 0.76, sy: 0.98 },
-    { x: -31.5, y: 1.9, z: 5.95, ry: Math.PI, sx: 0.72, sy: 0.92 },
-    { x: -45.5, y: 1.8, z: -40.95, ry: 0, sx: 0.82, sy: 1.05 },
-    { x: 10.5, y: 1.75, z: 14.45, ry: 0, sx: 0.72, sy: 0.95 },
+    { x: -21.2, y: 1.85, z: -7.94, ry: 0, sx: 0.72, sy: 0.94 },
+    { x: -11.0, y: 1.75, z: -6.18, ry: 0, sx: 0.76, sy: 0.98 },
+    { x: -31.5, y: 1.9, z: 5.93, ry: Math.PI, sx: 0.72, sy: 0.92 },
+    { x: -45.5, y: 1.8, z: -40.94, ry: 0, sx: 0.82, sy: 1.05 },
+    { x: 10.5, y: 1.75, z: 14.46, ry: 0, sx: 0.72, sy: 0.95 },
   ];
   addDecalInstances(posterMat, posterSpecs);
 

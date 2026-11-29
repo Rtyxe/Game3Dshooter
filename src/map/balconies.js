@@ -41,9 +41,9 @@ export function buildAnchoredBalcony(spec = {}, matLib, disposables = []) {
     return mesh;
   };
 
-  // 1. Concrete cantilevered deck + outer stone drip trim
+  // 1. Concrete cantilevered deck + outer stone drip trim (cleanly protruding below slab)
   addBox(width, slabThick, depth, 0, 0, depth * 0.5, concreteMat);
-  addBox(width + 0.06, 0.06, depth + 0.04, 0, -slabThick * 0.38, depth * 0.5 + 0.01, corbelMat);
+  addBox(width + 0.08, 0.05, depth + 0.06, 0, -slabThick * 0.5 - 0.02, depth * 0.5 + 0.015, corbelMat);
 
   // 2. Sculpted stepped stone corbels firmly anchored into the wall (z = 0)
   const corbelCount = Math.max(2, Math.round(width / 1.05));

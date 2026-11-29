@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DevEditorModal } from './components/DevEditorModal';
 import { Minimap } from './components/Minimap';
 import {
   BuildingInspectorInfo,
   createMapEngine,
+  DevObjectInfo,
   EngineProfilerStats,
   MapEngineHandle,
   RenderDebugReport,
@@ -50,7 +52,7 @@ export default function App() {
   const [inspectorOpen, setInspectorOpen] = useState(false);
 
   const [quality, setQuality] = useState<QualityLevel>('high');
-  const [ssaoEnabled, setSsaoEnabled] = useState(true);
+  const [ssaoEnabled, setSsaoEnabled] = useState(false);
   const [postEnabled, setPostEnabled] = useState(true);
   const [wireframe, setWireframe] = useState(false);
   const [doubleSide, setDoubleSide] = useState(false);
@@ -66,6 +68,10 @@ export default function App() {
   const [buildings, setBuildings] = useState<BuildingInspectorInfo[]>([]);
   const [debugPanelOpen, setDebugPanelOpen] = useState(false);
   const [debugReport, setDebugReport] = useState<RenderDebugReport | null>(null);
+  const [devEditorOpen, setDevEditorOpen] = useState(false);
+  const [devItems, setDevItems] = useState<DevObjectInfo[]>([]);
+  const [selectedDevItem, setSelectedDevItem] = useState<DevObjectInfo | null>(null);
+  const [devPersist, setDevPersist] = useState(true);
 
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
@@ -73,6 +79,11 @@ export default function App() {
   mapOpenRef.current = mapOpen;
   const loupeRef = useRef(loupe);
   loupeRef.current = loupe;
+  const devEditorOpenRef = useRef(devEditorOpen);
+  devEditorOpenRef.current = devEditorOpen;
+  const selectedDevItemRef = useRef(selectedDevItem);
+  selectedDevItemRef.current = selectedDevItem;
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     document.body.dataset.state = phase === 'loading' ? 'title' : phase;
@@ -158,13 +169,48 @@ export default function App() {
     setQuality(q);
     engineRef.current?.setQuality(q);
     setPostEnabled(q !== 'low');
-    setSsaoEnabled(q === 'high' || q === 'ultra');
+    setSsaoEnabled(q === 'ultra');
   }, []);
 
   const handleRebuildBuilding = useCallback((index: number) => {
     const updated = engineRef.current?.rebuildBuilding(index);
     if (!updated) return;
     setBuildings((prev) => prev.map((b) => (b.index === index ? updated : b)));
+  }, []);
+
+  const refreshDevItems = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    setDevItems(engine.getDevObjects());
+    setDevPersist(engine.getDevPersist());
+  }, []);
+
+  const handleToggleDevEditor = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    setDevEditorOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        engine.exitPointerLock();
+        setDevItems(engine.getDevObjects());
+        setDevPersist(engine.getDevPersist());
+      } else {
+        engine.selectDevObject(null);
+        setSelectedDevItem(null);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleDeleteDevItem = useCallback((id: string) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (engine.deleteDevObject(id)) {
+      setDevItems(engine.getDevObjects());
+      if (selectedDevItemRef.current?.id === id) {
+        setSelectedDevItem(null);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -201,9 +247,11 @@ export default function App() {
       const initialQ = engine.getQuality();
       setQuality(initialQ);
       setPostEnabled(initialQ !== 'low');
-      setSsaoEnabled(initialQ === 'high' || initialQ === 'ultra');
+      setSsaoEnabled(initialQ === 'ultra');
       setBuildings(engine.getBuildingsList());
       setDebugReport(engine.getRenderDebugReport());
+      setDevItems(engine.getDevObjects());
+      setDevPersist(engine.getDevPersist());
       if (autostart) {
         engine.startGameplay();
         setPhase('playing');
@@ -220,6 +268,9 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      const isInputFocused =
+        e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+
       if (phaseRef.current === 'title') {
         if (e.code === 'Enter' || e.code === 'Space') {
           e.preventDefault();
@@ -228,6 +279,33 @@ export default function App() {
         return;
       }
       if (phaseRef.current === 'loading') return;
+
+      const isSecretCombo =
+        e.code === 'F9' ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyD') ||
+        (e.code === 'Backquote' && !isInputFocused);
+
+      if (isSecretCombo) {
+        e.preventDefault();
+        handleToggleDevEditor();
+        return;
+      }
+
+      if (devEditorOpenRef.current && !isInputFocused) {
+        if (e.code === 'Delete' || e.code === 'Backspace') {
+          if (selectedDevItemRef.current) {
+            e.preventDefault();
+            handleDeleteDevItem(selectedDevItemRef.current.id);
+            return;
+          }
+        } else if (e.code === 'Escape') {
+          e.preventDefault();
+          handleToggleDevEditor();
+          return;
+        }
+      }
+
+      if (isInputFocused) return;
 
       if (e.code === 'KeyP') {
         e.preventDefault();
@@ -261,7 +339,15 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleStart, handleTogglePause, handleToggleMap, handleToggleFreeCam, handleToggleLoupe]);
+  }, [
+    handleStart,
+    handleTogglePause,
+    handleToggleMap,
+    handleToggleFreeCam,
+    handleToggleLoupe,
+    handleToggleDevEditor,
+    handleDeleteDevItem,
+  ]);
 
   const activeZoneMeta = ZONES.find((z) => z.id === hud.zone);
 
@@ -272,7 +358,22 @@ export default function App() {
         ref={canvasMountRef}
         data-testid="webgl-viewport"
         className="absolute inset-0 h-full w-full"
-        onClick={() => {
+        onPointerDown={(e) => {
+          pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+        }}
+        onClick={(e) => {
+          if (devEditorOpen && engineRef.current) {
+            const down = pointerDownPosRef.current;
+            const moved = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : 0;
+            if (moved < 6) {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+              const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+              const picked = engineRef.current.pickDevObjectAtScreen(ndcX, ndcY);
+              setSelectedDevItem(picked);
+            }
+            return;
+          }
           if (phase === 'playing' && !mapOpen && hud.mode !== 'topdown' && !inspectorOpen && !debugPanelOpen) {
             engineRef.current?.requestPointerLock();
           }
@@ -997,6 +1098,40 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Secret Developer Map Object Editor (F9 / ~ / Ctrl+Shift+D) */}
+      {devEditorOpen && phase !== 'loading' && phase !== 'title' && (
+        <DevEditorModal
+          items={devItems}
+          selectedItem={selectedDevItem}
+          playerPos={{ x: hud.x, y: hud.y, z: hud.z }}
+          persist={devPersist}
+          onSelect={(id) => {
+            const picked = engineRef.current?.selectDevObject(id) ?? null;
+            setSelectedDevItem(picked);
+          }}
+          onPickCrosshair={() => {
+            const picked = engineRef.current?.pickDevObjectAtCrosshair() ?? null;
+            setSelectedDevItem(picked);
+          }}
+          onDelete={handleDeleteDevItem}
+          onRestore={(id) => {
+            if (engineRef.current?.restoreDevObject(id)) {
+              refreshDevItems();
+            }
+          }}
+          onRestoreAll={() => {
+            if (engineRef.current && engineRef.current.restoreAllDevObjects() > 0) {
+              refreshDevItems();
+            }
+          }}
+          onTogglePersist={(enabled) => {
+            setDevPersist(enabled);
+            engineRef.current?.setDevPersist(enabled);
+          }}
+          onClose={handleToggleDevEditor}
+        />
       )}
     </div>
   );

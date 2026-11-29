@@ -95,6 +95,7 @@ export class PlayerController {
   }
 
   private handleKeyDown = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     if (e.repeat && e.code === 'Space') return;
     this.keys.add(e.code);
 

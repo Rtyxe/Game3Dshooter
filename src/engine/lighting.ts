@@ -9,6 +9,7 @@ export interface LightingAndRenderRig {
   setSunElevationDeg: (deg: number) => void;
   setPostProcessingEnabled: (enabled: boolean) => void;
   setSsaoEnabled: (enabled: boolean) => void;
+  invalidateShadowMap: () => void;
   resize: (w: number, h: number) => void;
   render: (scene: THREE.Scene, camera: THREE.Camera, elapsed?: number, isPaused?: boolean) => void;
   updateSky: (elapsed: number) => void;
@@ -34,6 +35,7 @@ export function setupLightingAndPostProcessing(
     setSunElevationDeg: (deg: number) => lightRig.setSunElevationDeg(deg),
     setPostProcessingEnabled: (enabled: boolean) => postRig.setPostProcessingEnabled(enabled),
     setSsaoEnabled: (enabled: boolean) => postRig.setSsaoEnabled(enabled),
+    invalidateShadowMap: () => lightRig.invalidateShadowMap(),
     resize: (w: number, h: number) => postRig.resize(w, h),
     render: (s: THREE.Scene, cam: THREE.Camera, elapsed = 0, isPaused = false) =>
       postRig.render(s, cam, elapsed, isPaused),

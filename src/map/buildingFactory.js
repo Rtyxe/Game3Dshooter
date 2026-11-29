@@ -87,8 +87,14 @@ export function buildProceduralBuilding(spec, index, matLib, signFactory, option
   const seed = options.seed ?? 1100 + index * 137;
   const rand = seededRand(seed);
   const archetype = assignBuildingArchetype(index, spec);
-  const { x, z, w, d, h } = spec;
-  const baseY = spec.baseY ?? 0;
+  const { x, z } = spec;
+  const isBridge = (spec.baseY ?? 0) > 0;
+  const microEps = isBridge ? -0.06 : ((index % 5) - 2) * 0.012;
+  const w = Math.max(1.5, spec.w + microEps);
+  const d = Math.max(1.5, spec.d + (isBridge ? -0.14 : microEps));
+  const h = Math.max(1.5, spec.h + (isBridge ? -0.04 : ((index % 5) - 2) * 0.01));
+  const baseY = (spec.baseY ?? 0) + (isBridge ? 0.02 : 0);
+  const effSpec = { ...spec, w, d, h, baseY };
 
   const group = new THREE.Group();
   group.name = `Building_${index}_${archetype}`;
@@ -111,9 +117,11 @@ export function buildProceduralBuilding(spec, index, matLib, signFactory, option
     matLib.wallMaterials[0];
   const wallT = 0.5;
 
-  // Solid bottom & top structural caps so building interior is never open skyward/downward
-  pushScaledBox(coreFloorRoofBucket, w - 0.1, 0.25, d - 0.1, x, baseY + 0.125, z, 0.2);
-  pushScaledBox(coreFloorRoofBucket, w - 0.1, 0.25, d - 0.1, x, baseY + h - 0.125, z, 0.2);
+  // Solid bottom & top structural caps (inset inside walls & strictly below roof slab to avoid Z-fighting)
+  if (index !== 14) {
+    pushScaledBox(coreFloorRoofBucket, w - 0.56, 0.22, d - 0.56, x, baseY + 0.11, z, 0.2);
+  }
+  pushScaledBox(coreFloorRoofBucket, w - 0.56, 0.22, d - 0.56, x, baseY + h - 0.34, z, 0.2);
 
   const floorH = 3.45;
   const numFloors = Math.max(1, Math.min(4, Math.floor((h - 0.6) / floorH)));
@@ -332,8 +340,9 @@ export function buildProceduralBuilding(spec, index, matLib, signFactory, option
 
   // Architectural stone plinths, corner quoins/pilasters/rounded piers, belt courses & dentil cornices
   addBuildingArchitecturalTrim({
-    spec,
+    spec: effSpec,
     archetype,
+    index,
     plinthBucket,
     corniceBucket,
     wallBucket,
@@ -342,7 +351,7 @@ export function buildProceduralBuilding(spec, index, matLib, signFactory, option
 
   // Protruding masonry blocks, spalled brick craters, cracks & rebar in LOD0
   addWallMicroDamageAndRelief({
-    spec,
+    spec: effSpec,
     archetype,
     matLib,
     rand,
@@ -371,12 +380,19 @@ export function buildProceduralBuilding(spec, index, matLib, signFactory, option
   });
 
   // Roof superstructure (parapet, gutter/downspout, tanks, ducts, chimneys, masts, mosque dome)
-  const roofGroup = buildBuildingRoof(spec, archetype, matLib, { seed, disposables });
+  const roofGroup = buildBuildingRoof(effSpec, archetype, matLib, { seed, index, disposables });
   lod1TrimGroup.add(roofGroup);
 
   // Merge all static sub-meshes (windows, shutters, doors, balconies, roof trim) by material per LOD tier
   mergeGroupMeshesByMaterial(lod1TrimGroup, disposables, `${group.name}_LOD1`);
   mergeGroupMeshesByMaterial(lod0DetailGroup, disposables, `${group.name}_LOD0`);
+
+  // Fine LOD0 details (window grilles, shutters, flowerpots, spalled chips) don't need to bloat the sun shadow map
+  lod0DetailGroup.traverse((obj) => {
+    if (obj.isMesh) {
+      obj.castShadow = false;
+    }
+  });
 
   const center = new THREE.Vector3(x, baseY + h * 0.5, z);
   const radius = Math.hypot(w * 0.5, h * 0.5, d * 0.5);

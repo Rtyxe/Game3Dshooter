@@ -52,13 +52,16 @@ export function mapCanvasToWorld(
   };
 }
 
-export function renderTacticalMinimap(
+const staticLayerCache = new Map<string, HTMLCanvasElement>();
+
+function drawStaticMinimapLayer(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  opts: MinimapDrawOptions,
+  showAllLabels: boolean,
+  highlightZone?: string,
 ): void {
-  const pad = opts.showAllLabels ? 24 : 8;
+  const pad = showAllLabels ? 24 : 8;
   const scaleX = (w - pad * 2) / (MAP_HALF_W * 2);
   const scaleZ = (h - pad * 2) / (MAP_HALF_D * 2);
 
@@ -106,7 +109,7 @@ export function renderTacticalMinimap(
     ctx.fillStyle = fill;
     ctx.fillRect(rx, ry, rw, rh);
     ctx.strokeStyle = stroke;
-    ctx.lineWidth = opts.showAllLabels ? 2 : 1.2;
+    ctx.lineWidth = showAllLabels ? 2 : 1.2;
     ctx.strokeRect(rx, ry, rw, rh);
   };
 
@@ -139,7 +142,7 @@ export function renderTacticalMinimap(
   ctx.strokeStyle = '#6A7178';
   ctx.lineWidth = 1;
   for (const b of BUILDINGS) {
-    if (b.baseY && b.baseY > 2) continue; // keep Mid-CT archway open underneath on radar
+    if (b.baseY && b.baseY > 2) continue;
     const bx = toX(b.x - b.w / 2);
     const bz = toY(b.z - b.d / 2);
     const bw = b.w * scaleX;
@@ -211,7 +214,7 @@ export function renderTacticalMinimap(
   }
 
   // Big Site Letters A and B
-  ctx.font = `bold ${Math.round(opts.showAllLabels ? 24 : 13)}px sans-serif`;
+  ctx.font = `bold ${Math.round(showAllLabels ? 24 : 13)}px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = PALETTE.siteARed;
@@ -220,27 +223,60 @@ export function renderTacticalMinimap(
   ctx.fillText('B', toX(44), toY(32));
 
   // Zone Text Labels
-  const labelFontSize = opts.showAllLabels ? 11 : 7.5;
+  const labelFontSize = showAllLabels ? 11 : 7.5;
   ctx.font = `600 ${labelFontSize}px sans-serif`;
   for (const z of ZONES) {
-    if (!opts.showAllLabels && (z.id === 'CONNECTOR' || z.id === 'ALLEY')) continue;
+    if (!showAllLabels && (z.id === 'CONNECTOR' || z.id === 'ALLEY')) continue;
     const lx = toX(z.mapLabelPos.x);
     const ly = toY(z.mapLabelPos.z);
-    if (z.id === 'A SITE' || z.id === 'B SITE') continue; // Already marked with big A/B + full map shows label below
-    ctx.fillStyle = z.id === opts.highlightZone ? '#FFFFFF' : 'rgba(242, 226, 198, 0.85)';
+    if (z.id === 'A SITE' || z.id === 'B SITE') continue;
+    ctx.fillStyle = z.id === highlightZone ? '#FFFFFF' : 'rgba(242, 226, 198, 0.85)';
     ctx.fillText(z.label, lx, ly);
   }
 
-  if (opts.showAllLabels) {
+  if (showAllLabels) {
     ctx.font = '600 10px sans-serif';
     ctx.fillStyle = '#FF9076';
     ctx.fillText('A SITE', toX(43), toY(-29));
     ctx.fillStyle = '#88B8FA';
     ctx.fillText('B SITE', toX(44), toY(39));
-    // Secondary connector labels on North-Center & South-Center Connectors
     ctx.fillStyle = 'rgba(242, 226, 198, 0.78)';
     ctx.fillText('CONNECTOR', toX(-8), toY(-19));
     ctx.fillText('CONNECTOR', toX(5.2), toY(24.5));
+  }
+}
+
+export function renderTacticalMinimap(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  opts: MinimapDrawOptions,
+): void {
+  const pad = opts.showAllLabels ? 24 : 8;
+  const scaleX = (w - pad * 2) / (MAP_HALF_W * 2);
+  const scaleZ = (h - pad * 2) / (MAP_HALF_D * 2);
+
+  const toX = (wx: number) => pad + (wx + MAP_HALF_W) * scaleX;
+  const toY = (wz: number) => pad + (wz + MAP_HALF_D) * scaleZ;
+
+  const cacheKey = `${w}x${h}|${opts.showAllLabels ? 1 : 0}|${opts.highlightZone ?? ''}`;
+  let cached = staticLayerCache.get(cacheKey);
+  if (!cached && typeof document !== 'undefined') {
+    cached = document.createElement('canvas');
+    cached.width = w;
+    cached.height = h;
+    const bgCtx = cached.getContext('2d');
+    if (bgCtx) {
+      drawStaticMinimapLayer(bgCtx, w, h, opts.showAllLabels, opts.highlightZone);
+      if (staticLayerCache.size > 16) staticLayerCache.clear();
+      staticLayerCache.set(cacheKey, cached);
+    }
+  }
+
+  if (cached) {
+    ctx.drawImage(cached, 0, 0);
+  } else {
+    drawStaticMinimapLayer(ctx, w, h, opts.showAllLabels, opts.highlightZone);
   }
 
   // Player FOV Cone & Arrow Marker

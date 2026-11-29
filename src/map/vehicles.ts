@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CONTAINERS, VEHICLES, VehicleCondition, VehiclePlacement } from './layout';
 import { TextureLibrary } from './mapBridge';
+import { groundHeightAt } from './streets.js';
 import { createCar } from '../vehicles/car.js';
 import { createBus } from '../vehicles/bus.js';
 import {
@@ -18,6 +19,7 @@ export interface VehicleBuildResult {
   group: THREE.Group;
   craneBeacon: THREE.Mesh | null;
   craneSpotLight: THREE.SpotLight | null;
+  vehicleSpotLights: THREE.SpotLight[];
   disposables: (THREE.BufferGeometry | THREE.Material)[];
 }
 
@@ -52,7 +54,7 @@ function addContactShadow(
 ) {
   const shadow = new THREE.Mesh(planeGeo, mat);
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.018;
+  shadow.position.y = 0.038;
   shadow.scale.set(w * 1.15, l * 1.12, 1);
   parent.add(shadow);
 }
@@ -122,7 +124,7 @@ export function createVehicle(
       renderer: shared.renderer ?? null,
       isSoftwareGl: shared.isSoftwareGl,
     });
-    car.position.set(spec.x, spec.y ?? 0, spec.z);
+    car.position.set(spec.x, spec.y ?? groundHeightAt(spec.x, spec.z), spec.z);
     car.rotation.y = spec.rotY;
     return car;
   }
@@ -139,7 +141,7 @@ export function createVehicle(
       renderer: shared.renderer ?? null,
       isSoftwareGl: shared.isSoftwareGl,
     });
-    bus.position.set(spec.x, spec.y ?? 0, spec.z);
+    bus.position.set(spec.x, spec.y ?? groundHeightAt(spec.x, spec.z), spec.z);
     bus.rotation.y = spec.rotY;
     return bus;
   }
@@ -173,14 +175,14 @@ export function createVehicle(
             : spec.type === 'military'
               ? createMilitaryTruck(heavyOpts)
               : createCargoTruck(heavyOpts);
-    truck.position.set(spec.x, spec.y ?? 0, spec.z);
+    truck.position.set(spec.x, spec.y ?? groundHeightAt(spec.x, spec.z), spec.z);
     truck.rotation.y = spec.rotY;
     return truck;
   }
 
   // Industrial & utility vehicles (van, truck, forklift, excavator, mixer, tanker)
   const root = new THREE.Group();
-  root.position.set(spec.x, spec.y ?? 0, spec.z);
+  root.position.set(spec.x, spec.y ?? groundHeightAt(spec.x, spec.z), spec.z);
   root.rotation.y = spec.rotY;
 
   const paintMat = makePaintMaterial(spec.color, spec.condition, disposables);
@@ -437,6 +439,9 @@ export function buildVehiclesAndContainers(
     transparent: true,
     depthWrite: false,
     opacity: 0.55,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
   });
   const headlightMat = new THREE.MeshStandardMaterial({
     color: '#FFF1CC',
@@ -458,7 +463,9 @@ export function buildVehiclesAndContainers(
 
   disposables.push(boxGeo, planeGeo, shadowMat, headlightMat, taillightMat, crackedGlassMat);
 
-  const vehicleMaterials = getSharedVehicleMaterials(renderer ?? null, isSoftwareGl);
+  const vehicleMaterials = getSharedVehicleMaterials(renderer ?? null, isSoftwareGl, {
+    enableTransmission: false,
+  });
 
   const shared = {
     boxGeo,
@@ -472,9 +479,28 @@ export function buildVehiclesAndContainers(
     isSoftwareGl,
   };
 
+  const vehicleSpotLights: THREE.SpotLight[] = [];
+
   VEHICLES.forEach((v, idx) => {
     const vGroup = createVehicle(v, texLib, shared, disposables, idx + 1);
     batchVehicleMeshes(vGroup, disposables);
+    vGroup.traverse((obj) => {
+      if ((obj as THREE.SpotLight).isSpotLight) {
+        vehicleSpotLights.push(obj as THREE.SpotLight);
+      }
+      if ((obj as THREE.InstancedMesh).isInstancedMesh && obj.name === 'tire_tread_blocks') {
+        obj.castShadow = false;
+      }
+    });
+    vGroup.userData.devItem = {
+      id: v.id,
+      name: `${v.type} (${v.id})`,
+      category: 'vehicle',
+      colliderId: v.id,
+      x: v.x,
+      y: v.y ?? 0,
+      z: v.z,
+    };
     group.add(vGroup);
   });
 
@@ -508,16 +534,35 @@ export function buildVehiclesAndContainers(
     if (c.y === 0) {
       addContactShadow(cGroup, 2.5, c.length, planeGeo, shadowMat);
     }
+    cGroup.userData.devItem = {
+      id: c.id,
+      name: `Container ${c.length}m (${c.id})`,
+      category: 'container',
+      colliderId: c.id,
+      x: c.x,
+      y: c.y,
+      z: c.z,
+    };
     group.add(cGroup);
   }
 
   const crane = createTowerCrane(47, -46, texLib, disposables);
+  crane.group.userData.devItem = {
+    id: 'a-crane-base',
+    name: 'Tower Crane (A Site)',
+    category: 'landmark',
+    colliderId: 'a-crane-base',
+    x: 47,
+    y: 0,
+    z: -46,
+  };
   group.add(crane.group);
 
   return {
     group,
     craneBeacon: crane.beacon,
     craneSpotLight: crane.spot,
+    vehicleSpotLights,
     disposables,
   };
 }

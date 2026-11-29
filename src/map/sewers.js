@@ -182,7 +182,7 @@ export function buildSewers(matLib) {
     [4.2, 39.5, 1.2, 0.68],
   ]) {
     const pud = new THREE.Mesh(puddleGeo, matLib.puddleMat);
-    pud.position.set(px, -3.14, pz);
+    pud.position.set(px, -3.132, pz);
     pud.scale.set(sx, 1, sz);
     group.add(pud);
   }

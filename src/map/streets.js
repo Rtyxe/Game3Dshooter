@@ -18,9 +18,9 @@ const FLAT_ZONES = [
   { minX: -46, maxX: -38, minZ: -18, maxZ: -6 },
   { minX: -42, maxX: -30, minZ: 20, maxZ: 29 },
   // Sites A & B podium areas + CT parking & stairs
-  { minX: 28, maxX: 43, minZ: -40, maxZ: -30 },
+  { minX: 27, maxX: 43, minZ: -43, maxZ: -27 },
   { minX: 36, maxX: 50, minZ: 24, maxZ: 38 },
-  { minX: 42, maxX: 68, minZ: -12, maxZ: 12 },
+  { minX: 42, maxX: 70, minZ: -12, maxZ: 12 },
   // Apartments stairs footprint
   { minX: -36, maxX: -26, minZ: -41, maxZ: -37 },
 ];
@@ -163,7 +163,7 @@ function buildRoadSignTexture(symbol, bg = '#2D4D6B', fg = '#F4ECD8') {
   return tex;
 }
 
-function buildDatePalm(x, z, scale, seed, matLib, parent, disposables) {
+function buildDatePalm(x, z, scale, seed, matLib, parent, disposables, palmIdx) {
   const rand = seededRand(seed);
   const g = new THREE.Group();
   const baseY = groundHeightAt(x, z);
@@ -229,6 +229,18 @@ function buildDatePalm(x, z, scale, seed, matLib, parent, disposables) {
   g.add(dates);
   disposables.push(dates.geometry);
 
+  g.userData.devItem = {
+    id: `palm-${palmIdx}`,
+    name: `Date Palm #${palmIdx + 1}`,
+    category: 'landmark',
+    colliderId: null,
+    x,
+    y: baseY,
+    z,
+  };
+  g.traverse((obj) => {
+    if (obj.isMesh) obj.userData.noBatch = true;
+  });
   parent.add(g);
 }
 
@@ -271,10 +283,15 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
   }
   disposables.push(duneGeo);
 
-  // 3. Raised Sidewalks, Chamfered Stone Curb Stones & Drainage Gutters along Mid, A Long, B Long
+  // 3. Raised Sidewalks, Chamfered Stone Curb Stones & Terrain-Conforming Drainage Gutters
   const curbGeo = new THREE.BoxGeometry(1, 0.16, 1);
   const curbEdgeGeo = new THREE.BoxGeometry(1.92, 0.19, 0.18);
-  const gutterGeo = new THREE.BoxGeometry(1, 0.03, 0.34);
+  const gutterMat = matLib.darkConcreteMat.clone();
+  gutterMat.polygonOffset = true;
+  gutterMat.polygonOffsetFactor = -1;
+  gutterMat.polygonOffsetUnits = -1;
+  disposables.push(gutterMat);
+
   const curbs = [
     [-44, -5.3, 76, 1.25],
     [-44, 5.3, 76, 1.25],
@@ -292,14 +309,26 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     m.castShadow = true;
     group.add(m);
 
-    // Individual granite curb blocks along street edge + recessed dark gutter
+    // Individual granite curb blocks along street edge + terrain-conforming dark gutter strip
     const edgeDir = zc < 0 ? 1 : -1;
     const edgeZ = zc + edgeDir * (width * 0.5 - 0.07);
-    const gutter = new THREE.Mesh(gutterGeo, matLib.darkConcreteMat);
-    gutter.scale.set(len, 1, 1);
-    gutter.position.set(xStart + len / 2, 0.015, edgeZ + edgeDir * 0.24);
+    const gutterZ = edgeZ + edgeDir * 0.24;
+    const gutterSegs = Math.max(8, Math.ceil(len / 2.0));
+    const gutterGeo = new THREE.PlaneGeometry(len, 0.34, gutterSegs, 1);
+    gutterGeo.rotateX(-Math.PI / 2);
+    const gPos = gutterGeo.attributes.position;
+    const cxGutter = xStart + len / 2;
+    for (let vi = 0; vi < gPos.count; vi++) {
+      const wx = cxGutter + gPos.getX(vi);
+      const wz = gutterZ + gPos.getZ(vi);
+      gPos.setY(vi, groundHeightAt(wx, wz) + 0.018);
+    }
+    gutterGeo.computeVertexNormals();
+    const gutter = new THREE.Mesh(gutterGeo, gutterMat);
+    gutter.position.set(cxGutter, 0, gutterZ);
     gutter.receiveShadow = true;
     group.add(gutter);
+    disposables.push(gutterGeo);
 
     for (let cx = xStart + 1.0; cx < xStart + len - 0.5; cx += 2.0) {
       curbEdgeSpecs.push({ x: cx, y: 0.095 + (rand() - 0.5) * 0.012, z: edgeZ, ry: (rand() - 0.5) * 0.018 });
@@ -319,7 +348,7 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
   curbEdgeInst.receiveShadow = true;
   curbEdgeInst.castShadow = true;
   group.add(curbEdgeInst);
-  disposables.push(curbGeo, curbEdgeGeo, gutterGeo);
+  disposables.push(curbGeo, curbEdgeGeo);
 
   // Storm drain grates & cast-iron manhole covers flush with street
   const grateGeo = new THREE.BoxGeometry(0.9, 0.04, 0.55);
@@ -350,29 +379,41 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
   }
   disposables.push(grateGeo, manholeGeo);
 
+  const sampleMaxGround = (cx, cz, rx, rz) => {
+    let maxY = groundHeightAt(cx, cz);
+    for (const ox of [-rx, rx]) {
+      for (const oz of [-rz, rz]) {
+        const y = groundHeightAt(cx + ox, cz + oz);
+        if (y > maxY) maxY = y;
+      }
+    }
+    return maxY;
+  };
+
   // 4. Faded Painted Road Centerlines, Crosswalk Stripes & Asphalt Pothole Patches
   const lineMat = new THREE.MeshStandardMaterial({
     color: '#D8C79C',
     roughness: 0.92,
+    depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
   const dashGeo = new THREE.PlaneGeometry(2.4, 0.16);
   dashGeo.rotateX(-Math.PI / 2);
   for (let x = -40; x <= 30; x += 5.5) {
     const dash = new THREE.Mesh(dashGeo, lineMat);
-    dash.position.set(x, groundHeightAt(x, 0) + 0.022, 0);
+    dash.position.set(x, sampleMaxGround(x, 0, 1.2, 0.08) + 0.026, 0);
     group.add(dash);
   }
   const crossGeo = new THREE.PlaneGeometry(1.7, 0.42);
   crossGeo.rotateX(-Math.PI / 2);
   for (let z = -3.5; z <= 3.5; z += 1.0) {
     const st = new THREE.Mesh(crossGeo, lineMat);
-    st.position.set(31.2, groundHeightAt(31.2, z) + 0.022, z);
+    st.position.set(31.2, sampleMaxGround(31.2, z, 0.85, 0.21) + 0.026, z);
     group.add(st);
   }
-  const patchGeo = new THREE.CylinderGeometry(0.95, 1.05, 0.028, 10);
+  const patchGeo = new THREE.CylinderGeometry(0.95, 1.05, 0.036, 10);
   for (const [px, pz, sx, sz] of [
     [-28, -1.6, 1.2, 0.8],
     [-14, 1.8, 1.4, 0.95],
@@ -380,7 +421,7 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     [22, 1.1, 1.5, 1.0],
   ]) {
     const patch = new THREE.Mesh(patchGeo, matLib.darkConcreteMat);
-    patch.position.set(px, groundHeightAt(px, pz) + 0.012, pz);
+    patch.position.set(px, sampleMaxGround(px, pz, sx * 0.9, sz * 0.9) + 0.015, pz);
     patch.scale.set(sx, 1, sz);
     patch.receiveShadow = true;
     group.add(patch);
@@ -397,7 +438,7 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     [-25.5, -32.2, 1.4, 0.7],
   ]) {
     const p = new THREE.Mesh(puddleGeo, matLib.puddleMat);
-    p.position.set(px, groundHeightAt(px, pz) + 0.018, pz);
+    p.position.set(px, sampleMaxGround(px, pz, sx * 0.95, sz * 0.95) + 0.034, pz);
     p.scale.set(sx, 1, sz);
     group.add(p);
   }
@@ -427,20 +468,34 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     [2, 35.8, Math.PI],
     [52, -13.2, 0],
   ];
-  for (const [lx, lz, ry] of lampPositions) {
+  lampPositions.forEach(([lx, lz, ry], idx) => {
     const ly = groundHeightAt(lx, lz);
+    const lampGroup = new THREE.Group();
     const pole = new THREE.Mesh(poleGeo, matLib.cleanSteelMat);
     pole.position.set(lx, ly, lz);
     pole.castShadow = true;
+    pole.userData.noBatch = true;
     const arm = new THREE.Mesh(armGeo, matLib.cleanSteelMat);
     arm.position.set(lx + Math.sin(ry) * 0.52, ly + 5.35, lz + Math.cos(ry) * 0.52);
     arm.rotation.y = ry + Math.PI / 2;
+    arm.userData.noBatch = true;
     const head = new THREE.Mesh(headGeo, lampLensMat);
     head.position.set(lx + Math.sin(ry) * 0.94, ly + 5.25, lz + Math.cos(ry) * 0.94);
     head.rotation.y = ry;
-    group.add(pole, arm, head);
+    head.userData.noBatch = true;
+    lampGroup.add(pole, arm, head);
+    lampGroup.userData.devItem = {
+      id: `street-lamp-${idx}`,
+      name: `Street Lamp #${idx + 1}`,
+      category: 'landmark',
+      colliderId: null,
+      x: lx,
+      y: ly,
+      z: lz,
+    };
+    group.add(lampGroup);
     streetLights.push(head);
-  }
+  });
   disposables.push(poleGeo, armGeo, headGeo, lampLensMat);
 
   // Traffic Light Mast at Mid-CT intersection (X = 29.8, Z = 5.4)
@@ -457,6 +512,7 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
   const tlX = 29.8;
   const tlZ = 5.4;
   const tlY = groundHeightAt(tlX, tlZ);
+  const tlGroup = new THREE.Group();
   const tlPost = new THREE.Mesh(tlPostGeo, matLib.wroughtIronMat);
   tlPost.position.set(tlX, tlY + 2.4, tlZ);
   tlPost.castShadow = true;
@@ -467,10 +523,22 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
   const tlLed = new THREE.Mesh(tlLedGeo, tlAmberMat);
   tlLed.position.set(tlX - 0.165, tlY + 4.35, tlZ - 2.15);
   tlLed.rotation.y = -Math.PI / 2;
-  group.add(tlPost, tlArm, tlBox, tlLed);
+  tlGroup.add(tlPost, tlArm, tlBox, tlLed);
+  tlGroup.userData.devItem = {
+    id: 'mid-traffic-light',
+    name: 'Traffic Light (Mid-CT)',
+    category: 'landmark',
+    colliderId: null,
+    x: tlX,
+    y: tlY,
+    z: tlZ,
+  };
+  tlGroup.traverse((o) => { if (o.isMesh) o.userData.noBatch = true; });
+  group.add(tlGroup);
   disposables.push(tlPostGeo, tlArmGeo, tlBoxGeo, tlLedGeo, tlAmberMat);
 
   // Bus Shelter along Mid North sidewalk (X = -26.5, Z = -5.45)
+  const shelterGroup = new THREE.Group();
   const shelterRoof = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 1.35), matLib.rustySteelMat);
   shelterRoof.position.set(-26.5, 2.38, -5.45);
   shelterRoof.castShadow = true;
@@ -478,15 +546,26 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
   shelterBack.position.set(-26.5, 1.25, -6.02);
   const shelterBench = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.08, 0.44), matLib.woodMat);
   shelterBench.position.set(-26.5, 0.52, -5.68);
-  group.add(shelterRoof, shelterBack, shelterBench);
+  shelterGroup.add(shelterRoof, shelterBack, shelterBench);
   disposables.push(shelterRoof.geometry, shelterBack.geometry, shelterBench.geometry);
   for (const sx of [-28.2, -26.5, -24.8]) {
     const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.35, 6), matLib.cleanSteelMat);
     sp.position.set(sx, 1.18, -6.02);
     sp.castShadow = true;
-    group.add(sp);
+    shelterGroup.add(sp);
     disposables.push(sp.geometry);
   }
+  shelterGroup.userData.devItem = {
+    id: 'mid-bus-shelter',
+    name: 'Bus Shelter (Mid)',
+    category: 'landmark',
+    colliderId: null,
+    x: -26.5,
+    y: 0,
+    z: -5.45,
+  };
+  shelterGroup.traverse((o) => { if (o.isMesh) o.userData.noBatch = true; });
+  group.add(shelterGroup);
 
   // Timber Utility Poles + Cross-arms + Sagging Wires along A Long & B Long
   const utilPoleGeo = new THREE.CylinderGeometry(0.09, 0.13, 6.8, 7);
@@ -499,15 +578,28 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     [-10, 36.2],
     [22, 36.2],
   ];
-  for (const [ux, uz] of utilPts) {
+  utilPts.forEach(([ux, uz], idx) => {
     const uy = groundHeightAt(ux, uz);
+    const poleGroup = new THREE.Group();
     const up = new THREE.Mesh(utilPoleGeo, matLib.woodMat);
     up.position.set(ux, uy + 3.4, uz);
     up.castShadow = true;
+    up.userData.noBatch = true;
     const uc = new THREE.Mesh(utilCrossGeo, matLib.woodMat);
     uc.position.set(ux, uy + 6.45, uz);
-    group.add(up, uc);
-  }
+    uc.userData.noBatch = true;
+    poleGroup.add(up, uc);
+    poleGroup.userData.devItem = {
+      id: `util-pole-${idx}`,
+      name: `Utility Pole #${idx + 1}`,
+      category: 'landmark',
+      colliderId: null,
+      x: ux,
+      y: uy,
+      z: uz,
+    };
+    group.add(poleGroup);
+  });
   const utilWirePairs = [
     [0, 1],
     [1, 2],
@@ -541,21 +633,34 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     [41.5, 5.5, -Math.PI / 2, 'P', '#2B5B78'],
     [32.5, 29.2, Math.PI, 'B→', '#2E5B88'],
   ];
-  for (const [sx, sz, ry, sym, bg] of signConfigs) {
+  signConfigs.forEach(([sx, sz, ry, sym, bg], idx) => {
     const sy = groundHeightAt(sx, sz);
+    const signGroup = new THREE.Group();
     const post = new THREE.Mesh(signPostGeo, matLib.cleanSteelMat);
     post.position.set(sx, sy, sz);
     post.castShadow = true;
+    post.userData.noBatch = true;
     const tex = buildRoadSignTexture(sym, bg);
     const smat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65, metalness: 0.15 });
     const plate = new THREE.Mesh(signPlateGeo, smat);
     plate.position.set(sx, sy + 2.15, sz);
     plate.rotation.y = ry;
     plate.castShadow = true;
-    group.add(post, plate);
+    plate.userData.noBatch = true;
+    signGroup.add(post, plate);
+    signGroup.userData.devItem = {
+      id: `road-sign-${idx}`,
+      name: `Road Sign (${sym})`,
+      category: 'landmark',
+      colliderId: null,
+      x: sx,
+      y: sy,
+      z: sz,
+    };
+    group.add(signGroup);
     if (tex) disposables.push(tex);
     disposables.push(smat);
-  }
+  });
   disposables.push(signPostGeo, signPlateGeo);
 
   // 8. FOUR DISTINCT FENCE TYPES:
@@ -672,9 +777,9 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     [62, 46, 1.0, 75],
     [-28, 39.5, 0.92, 76],
   ];
-  for (const [px, pz, sc, sd] of palmSpots) {
-    buildDatePalm(px, pz, sc, sd, matLib, group, disposables);
-  }
+  palmSpots.forEach(([px, pz, sc, sd], idx) => {
+    buildDatePalm(px, pz, sc, sd, matLib, group, disposables, idx);
+  });
 
   const bushGeo = new THREE.DodecahedronGeometry(0.46, 1);
   const bushCoords = [
@@ -691,6 +796,7 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     [-82, 58, 1.5],
   ];
   const bushInst = new THREE.InstancedMesh(bushGeo, matLib.palmFrondMat, bushCoords.length);
+  const bushDevMeta = [];
   bushCoords.forEach(([bx, bz, s], i) => {
     const by = groundHeightAt(bx, bz) + 0.22 * s;
     dummy.position.set(bx, by, bz);
@@ -699,7 +805,18 @@ export function buildStreetsAndEnvironment(texLib, matLib) {
     dummy.updateMatrix();
     bushInst.setMatrixAt(i, dummy.matrix);
     bushInst.setColorAt(i, new THREE.Color(i % 2 === 0 ? '#6E7A48' : '#857C4D'));
+    bushDevMeta.push({
+      id: `bush-${i}`,
+      name: `Desert Bush #${i + 1}`,
+      category: 'landmark',
+      colliderId: null,
+      x: bx,
+      y: by,
+      z: bz,
+      shadowIndex: null,
+    });
   });
+  bushInst.userData.devInstanceMeta = bushDevMeta;
   bushInst.instanceMatrix.needsUpdate = true;
   if (bushInst.instanceColor) bushInst.instanceColor.needsUpdate = true;
   bushInst.computeBoundingSphere();

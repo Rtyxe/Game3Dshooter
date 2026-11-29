@@ -681,10 +681,17 @@ function createContactShadowTexture() {
  * @param {THREE.WebGLRenderer | null} [renderer=null]
  * @param {boolean} [isSoftwareGl=false]
  */
-export function getSharedVehicleMaterials(renderer = null, isSoftwareGl = false) {
+export function getSharedVehicleMaterials(renderer = null, isSoftwareGl = false, options = {}) {
+  const { enableTransmission = true } = options;
   const cacheKey = renderer || sharedPoolByRenderer;
   const existing = sharedPoolByRenderer.get(cacheKey);
-  if (existing && existing.isSoftwareGl === isSoftwareGl) return existing;
+  if (
+    existing &&
+    existing.isSoftwareGl === isSoftwareGl &&
+    existing.enableTransmission === enableTransmission
+  ) {
+    return existing;
+  }
 
   const maxAniso = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
   const micro = createMicroGrainMaps(maxAniso, isSoftwareGl);
@@ -870,18 +877,23 @@ export function getSharedVehicleMaterials(renderer = null, isSoftwareGl = false)
     transparent: true,
     depthWrite: false,
     opacity: 0.62,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
   });
 
   // Base intact/legacy glass slots kept for compatibility with bus.js or fallbacks
+  const useTransmission = !isSoftwareGl && enableTransmission;
   const glassIntactMat = new THREE.MeshPhysicalMaterial({
     color: '#CBE2DD',
-    metalness: 0.0,
-    roughness: 0.03,
-    transmission: isSoftwareGl ? 0 : 0.88,
+    metalness: 0.12,
+    roughness: 0.04,
+    envMapIntensity: 1.35,
+    transmission: useTransmission ? 0.88 : 0,
     transparent: true,
-    opacity: isSoftwareGl ? 0.38 : 1.0,
+    opacity: useTransmission ? 1.0 : 0.38,
     ior: 1.5,
-    thickness: 0.01,
+    thickness: useTransmission ? 0.01 : 0,
     attenuationColor: new THREE.Color('#B5DBD0'),
     attenuationDistance: 0.45,
     clearcoat: isSoftwareGl ? 0.0 : 1.0,
@@ -897,6 +909,7 @@ export function getSharedVehicleMaterials(renderer = null, isSoftwareGl = false)
 
   const pool = {
     isSoftwareGl,
+    enableTransmission,
     maxAniso,
     microGrainMap: micro.map,
     microBumpMap: micro.bumpMap,

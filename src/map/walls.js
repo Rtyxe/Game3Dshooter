@@ -195,6 +195,7 @@ export function buildFacadeWallFace({
 export function addBuildingArchitecturalTrim({
   spec,
   archetype,
+  index = 0,
   plinthBucket,
   corniceBucket,
   wallBucket,
@@ -202,10 +203,11 @@ export function addBuildingArchitecturalTrim({
 }) {
   const { x, z, w, d, h } = spec;
   const baseY = spec.baseY ?? 0;
+  const trimEps = ((index % 5) - 2) * 0.008;
 
   // 1. Stone Plinth (0.65–0.92m tall on ground buildings)
   if (baseY === 0) {
-    const plinthH = archetype === 'mosque' || archetype === 'office' ? 0.88 : 0.68;
+    const plinthH = (archetype === 'mosque' || archetype === 'office' ? 0.88 : 0.68) + trimEps;
     pushScaledBox(plinthBucket, w + 0.14, plinthH, d + 0.14, x, plinthH * 0.5, z, 0.28);
   }
 
@@ -245,14 +247,14 @@ export function addBuildingArchitecturalTrim({
   const floorH = 3.45;
   const numFloors = Math.max(1, Math.floor(h / floorH));
   for (let f = 1; f < numFloors; f++) {
-    const by = baseY + f * floorH;
+    const by = baseY + f * floorH + trimEps;
     if (by < h + baseY - 0.55) {
       pushScaledBox(corniceBucket, w + 0.18, 0.16, d + 0.18, x, by, z, 0.26);
     }
   }
 
   // Crown cornice + dentils at roof line
-  pushScaledBox(corniceBucket, w + 0.28, 0.24, d + 0.28, x, baseY + h - 0.12, z, 0.25);
+  pushScaledBox(corniceBucket, w + 0.28, 0.24, d + 0.28, x, baseY + h - 0.12 - Math.abs(trimEps) * 0.5, z, 0.25);
   const dentilSpacing = 0.55;
   for (let dx = -w * 0.5 + 0.6; dx <= w * 0.5 - 0.6; dx += dentilSpacing) {
     pushScaledBox(corniceBucket, 0.18, 0.14, 0.14, x + dx, baseY + h - 0.28, z + d * 0.5 + 0.08, 0.35);
@@ -325,38 +327,45 @@ export function addWallMicroDamageAndRelief({
     const ph = 0.75 + rand() * 0.65;
     const py = baseY + 1.4 + rand() * Math.max(1.0, h - 2.6);
 
-    const patchGeo = new THREE.BoxGeometry(pw, ph, 0.014);
+    const patchGeo = new THREE.BoxGeometry(pw, ph, 0.028);
     const patchMesh = new THREE.Mesh(patchGeo, matLib.exposedBrickMat);
     patchMesh.castShadow = false;
     patchMesh.receiveShadow = true;
 
     if (face === 'S') {
       const px = x + (rand() - 0.5) * Math.max(1, w - 3.2);
-      patchMesh.position.set(px, py, z + d * 0.5 + 0.004);
+      patchMesh.position.set(px, py, z + d * 0.5 + 0.016);
     } else {
       const pz = z + (rand() - 0.5) * Math.max(1, d - 3.2);
       patchMesh.rotation.y = Math.PI / 2;
-      patchMesh.position.set(x + w * 0.5 + 0.004, py, pz);
+      patchMesh.position.set(x + w * 0.5 + 0.016, py, pz);
     }
     lod0Group.add(patchMesh);
     disposables.push(patchGeo);
 
-    const subPatchGeo = new THREE.BoxGeometry(pw * 0.55, ph * 0.58, 0.012);
+    const subPatchGeo = new THREE.BoxGeometry(pw * 0.55, ph * 0.58, 0.024);
     const subPatch = new THREE.Mesh(subPatchGeo, matLib.exposedBrickMat);
     subPatch.position.copy(patchMesh.position);
     subPatch.position.y -= ph * 0.24;
-    if (face === 'S') subPatch.position.x += pw * 0.28;
-    else subPatch.position.z += pw * 0.28;
+    if (face === 'S') {
+      subPatch.position.x += pw * 0.28;
+      subPatch.position.z += 0.012;
+    } else {
+      subPatch.position.z += pw * 0.28;
+      subPatch.position.x += 0.012;
+    }
     subPatch.rotation.copy(patchMesh.rotation);
     subPatch.receiveShadow = true;
     lod0Group.add(subPatch);
     disposables.push(subPatchGeo);
 
     // 3D stepped masonry crack beside the spalled patch
-    const crackSegGeo = new THREE.BoxGeometry(0.035, 0.55, 0.025);
+    const crackSegGeo = new THREE.BoxGeometry(0.035, 0.55, 0.032);
     const crack = new THREE.Mesh(crackSegGeo, crackMat);
     crack.position.copy(patchMesh.position);
     crack.position.y += ph * 0.48;
+    if (face === 'S') crack.position.z += 0.008;
+    else crack.position.x += 0.008;
     crack.rotation.copy(patchMesh.rotation);
     crack.rotation.z = (rand() - 0.5) * 0.55;
     lod0Group.add(crack);
@@ -368,6 +377,8 @@ export function addWallMicroDamageAndRelief({
       const rebar = new THREE.Mesh(rebarGeo, matLib.rustySteelMat);
       rebar.position.copy(patchMesh.position);
       rebar.position.y += ph * 0.2;
+      if (face === 'S') rebar.position.z += 0.01;
+      else rebar.position.x += 0.01;
       rebar.rotation.set(0.25, patchMesh.rotation.y, (rand() - 0.5) * 0.4);
       lod0Group.add(rebar);
       disposables.push(rebarGeo);

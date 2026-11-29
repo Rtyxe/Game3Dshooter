@@ -51,7 +51,7 @@ function pushGeo(bucket, geo, x, y, z, rx = 0, ry = 0, rz = 0) {
   bucket.push(geo);
 }
 
-function addInstanceList(geo, mat, items, parent, castShadow = true, receiveShadow = true) {
+function addInstanceList(geo, mat, items, parent, castShadow = true, receiveShadow = true, devMeta = null) {
   if (!items || items.length === 0) return null;
   const inst = new THREE.InstancedMesh(geo, mat, items.length);
   const dummy = new THREE.Object3D();
@@ -68,6 +68,9 @@ function addInstanceList(geo, mat, items, parent, castShadow = true, receiveShad
   inst.computeBoundingSphere();
   inst.castShadow = castShadow;
   inst.receiveShadow = receiveShadow;
+  if (devMeta) {
+    inst.userData.devInstanceMeta = devMeta;
+  }
   parent.add(inst);
   return inst;
 }
@@ -99,27 +102,58 @@ export function buildProps(texLib, matLib) {
   const propColliders = [];
   const rand = seededRand(4049);
 
-  // Material buckets for merged cluster props
-  const woodBucket = [];
-  const steelBucket = [];
-  const rustBucket = [];
-  const concreteBucket = [];
-  const redBucket = [];
-  const blueBucket = [];
-  const tealBucket = [];
-  const brassBucket = [];
-  const burlapBucket = [];
-  const darkBucket = [];
-  const terracottaBucket = [];
-  const whiteBucket = [];
+  // Shared materials for per-prop groups
+  const redMat = new THREE.MeshStandardMaterial({ color: '#C8472D', roughness: 0.62, metalness: 0.18 });
+  const blueMat = new THREE.MeshStandardMaterial({ color: '#396082', roughness: 0.64, metalness: 0.22 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: '#C89E4A', roughness: 0.28, metalness: 0.72 });
+  const burlapMat = new THREE.MeshStandardMaterial({ color: '#A88A5A', roughness: 0.95 });
+  const terracottaMat = new THREE.MeshStandardMaterial({ color: '#AC5C3C', roughness: 0.88 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: '#DFD8C8', roughness: 0.75 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#272624', roughness: 0.85, metalness: 0.12 });
+  disposables.push(redMat, blueMat, brassMat, burlapMat, terracottaMat, whiteMat, darkMat);
+
+  let woodBucket = [];
+  let steelBucket = [];
+  let rustBucket = [];
+  let concreteBucket = [];
+  let redBucket = [];
+  let blueBucket = [];
+  let tealBucket = [];
+  let brassBucket = [];
+  let burlapBucket = [];
+  let darkBucket = [];
+  let terracottaBucket = [];
+  let whiteBucket = [];
 
   const shadowPlanes = [];
+  let activeShadowIndices = null;
+  let activeColliderId = null;
+  let propCounter = 0;
+
   const addShadow = (x, y, z, sx, sz) => {
-    shadowPlanes.push({ x, y: y + 0.016, z, rx: -Math.PI / 2, sx, sy: sz, sz: 1 });
+    const idx = shadowPlanes.length;
+    shadowPlanes.push({ x, y: y + 0.038, z, rx: -Math.PI / 2, sx, sy: sz, sz: 1 });
+    if (activeShadowIndices) activeShadowIndices.push(idx);
+    return idx;
   };
 
-  // Helper placing small compound props into buckets with ground height awareness
+  // Helper placing each compound prop into its own deletable THREE.Group
   const placePropType = (type, x, z, ry = 0, yOverride = null) => {
+    woodBucket = [];
+    steelBucket = [];
+    rustBucket = [];
+    concreteBucket = [];
+    redBucket = [];
+    blueBucket = [];
+    tealBucket = [];
+    brassBucket = [];
+    burlapBucket = [];
+    darkBucket = [];
+    terracottaBucket = [];
+    whiteBucket = [];
+    activeShadowIndices = [];
+    activeColliderId = null;
+
     const y = yOverride ?? groundHeightAt(x, z);
     const cos = Math.cos(ry);
     const sin = Math.sin(ry);
@@ -199,8 +233,8 @@ export function buildProps(texLib, matLib) {
         pushGeo(redBucket, new THREE.CylinderGeometry(0.14, 0.14, 1.4, 10), x, y + 0.14, z, Math.PI / 2, ry);
         break;
       case 'woven_rug_flat':
-        pushGeo(redBucket, new THREE.BoxGeometry(1.7, 0.025, 1.15), x, y + 0.015, z, 0, ry);
-        pushGeo(tealBucket, new THREE.BoxGeometry(1.25, 0.03, 0.72), x, y + 0.016, z, 0, ry);
+        pushGeo(redBucket, new THREE.BoxGeometry(1.7, 0.024, 1.15), x, y + 0.014, z, 0, ry);
+        pushGeo(tealBucket, new THREE.BoxGeometry(1.25, 0.032, 0.72), x, y + 0.024, z, 0, ry);
         break;
       case 'spice_sack_open':
       case 'spice_sack_tied':
@@ -268,8 +302,8 @@ export function buildProps(texLib, matLib) {
       case 'field_medkit_case':
         pushGeo(type === 'field_medkit_case' ? whiteBucket : darkBucket, new THREE.BoxGeometry(0.68, 0.28, 0.48), x, y + 0.14, z, 0, ry);
         if (type === 'field_medkit_case') {
-          pushGeo(redBucket, new THREE.BoxGeometry(0.18, 0.02, 0.06), x, y + 0.29, z, 0, ry);
-          pushGeo(redBucket, new THREE.BoxGeometry(0.06, 0.02, 0.18), x, y + 0.29, z, 0, ry);
+          pushGeo(redBucket, new THREE.BoxGeometry(0.18, 0.024, 0.06), x, y + 0.295, z, 0, ry);
+          pushGeo(redBucket, new THREE.BoxGeometry(0.06, 0.024, 0.18), x, y + 0.295, z, 0, ry);
         }
         break;
       case 'wooden_pallet':
@@ -299,12 +333,15 @@ export function buildProps(texLib, matLib) {
         pushGeo(steelBucket, new THREE.CylinderGeometry(0.04, 0.06, 1.9, 6), x, y + 0.95, z);
         pushGeo(yellowOrWhite(whiteBucket), new THREE.BoxGeometry(0.55, 0.32, 0.18), x, y + 1.95, z, -0.25, ry);
         break;
-      case 'diesel_generator':
+      case 'diesel_generator': {
         pushGeo(blueBucket, new THREE.BoxGeometry(1.65, 1.15, 0.92), x, y + 0.62, z, 0, ry);
         pushGeo(rustBucket, new THREE.CylinderGeometry(0.06, 0.06, 0.65, 6), wx(0.55, 0), y + 1.45, wz(0.55, 0));
         addShadow(x, y, z, 1.9, 1.1);
-        propColliders.push({ id: `gen-${x}-${z}`, minX: x - 0.9, maxX: x + 0.9, minY: y, maxY: y + 1.25, minZ: z - 0.6, maxZ: z + 0.6, tag: 'prop' });
+        const colId = `gen-${x}-${z}`;
+        activeColliderId = colId;
+        propColliders.push({ id: colId, minX: x - 0.9, maxX: x + 0.9, minY: y, maxY: y + 1.25, minZ: z - 0.6, maxZ: z + 0.6, tag: 'prop' });
         break;
+      }
       case 'radio_transceiver_rack':
         pushGeo(darkBucket, new THREE.BoxGeometry(0.75, 1.55, 0.55), x, y + 0.775, z, 0, ry);
         pushGeo(steelBucket, new THREE.CylinderGeometry(0.015, 0.02, 1.8, 5), wx(0.2, 0), y + 2.3, wz(0.2, 0));
@@ -427,6 +464,37 @@ export function buildProps(texLib, matLib) {
       default:
         break;
     }
+
+    const propGroup = new THREE.Group();
+    const id = `prop-${propCounter++}-${type}`;
+    propGroup.userData.devItem = {
+      id,
+      name: type.replace(/_/g, ' '),
+      category: 'prop',
+      colliderId: activeColliderId,
+      x,
+      y,
+      z,
+      shadowIndices: activeShadowIndices,
+    };
+    mergeBucket(woodBucket, matLib.woodMat, propGroup, disposables);
+    mergeBucket(steelBucket, matLib.cleanSteelMat, propGroup, disposables);
+    mergeBucket(rustBucket, matLib.rustySteelMat, propGroup, disposables);
+    mergeBucket(concreteBucket, matLib.concreteMat, propGroup, disposables);
+    mergeBucket(redBucket, redMat, propGroup, disposables);
+    mergeBucket(blueBucket, blueMat, propGroup, disposables);
+    mergeBucket(tealBucket, matLib.tealShutterMat, propGroup, disposables);
+    mergeBucket(brassBucket, brassMat, propGroup, disposables);
+    mergeBucket(burlapBucket, burlapMat, propGroup, disposables);
+    mergeBucket(terracottaBucket, terracottaMat, propGroup, disposables);
+    mergeBucket(whiteBucket, whiteMat, propGroup, disposables);
+    mergeBucket(darkBucket, darkMat, propGroup, disposables);
+
+    if (propGroup.children.length > 0) {
+      group.add(propGroup);
+    }
+    activeShadowIndices = null;
+    activeColliderId = null;
   };
 
   function yellowOrWhite(b) {
@@ -463,16 +531,24 @@ export function buildProps(texLib, matLib) {
   ];
   const woodCrateGeo = new THREE.BoxGeometry(1, 1, 1);
   woodCrateGeo.translate(0, 0.5, 0);
-  addInstanceList(
-    woodCrateGeo,
-    matLib.crateWoodMat,
-    woodCrateSpecs.map((c) => {
-      const gy = c.y === 0 ? groundHeightAt(c.x, c.z) : c.y;
-      addShadow(c.x, gy, c.z, c.s * 1.25, c.s * 1.25);
-      return { x: c.x, y: gy, z: c.z, ry: c.ry, sx: c.s, sy: c.s, sz: c.s };
-    }),
-    group,
-  );
+  const woodCrateDevMeta = [];
+  const woodCrateItems = woodCrateSpecs.map((c, i) => {
+    const gy = c.y === 0 ? groundHeightAt(c.x, c.z) : c.y;
+    const shadowIndex = addShadow(c.x, gy, c.z, c.s * 1.25, c.s * 1.25);
+    const colId = c.y <= 0.8 ? `wcrate-${i}` : null;
+    woodCrateDevMeta.push({
+      id: `wcrate-${i}`,
+      name: `Wooden Crate #${i + 1}`,
+      category: 'prop',
+      colliderId: colId,
+      x: c.x,
+      y: gy,
+      z: c.z,
+      shadowIndex,
+    });
+    return { x: c.x, y: gy, z: c.z, ry: c.ry, sx: c.s, sy: c.s, sz: c.s };
+  });
+  addInstanceList(woodCrateGeo, matLib.crateWoodMat, woodCrateItems, group, true, true, woodCrateDevMeta);
   woodCrateSpecs.forEach((c, i) => {
     if (c.y <= 0.8) {
       propColliders.push({
@@ -497,12 +573,22 @@ export function buildProps(texLib, matLib) {
     { x: -57.5, y: 0, z: 12.2, s: 1.15, ry: 0.4 },
     { x: 63.0, y: 0, z: 4.5, s: 1.1, ry: 0.05 },
   ];
-  addInstanceList(
-    woodCrateGeo,
-    matLib.crateMetalMat,
-    metalCrateSpecs.map((c) => ({ x: c.x, y: c.y === 0 ? groundHeightAt(c.x, c.z) : c.y, z: c.z, ry: c.ry, sx: c.s * 1.2, sy: c.s * 0.85, sz: c.s })),
-    group,
-  );
+  const metalCrateDevMeta = [];
+  const metalCrateItems = metalCrateSpecs.map((c, i) => {
+    const gy = c.y === 0 ? groundHeightAt(c.x, c.z) : c.y;
+    metalCrateDevMeta.push({
+      id: `mcrate-${i}`,
+      name: `Metal Crate #${i + 1}`,
+      category: 'prop',
+      colliderId: null,
+      x: c.x,
+      y: gy,
+      z: c.z,
+      shadowIndex: null,
+    });
+    return { x: c.x, y: gy, z: c.z, ry: c.ry, sx: c.s * 1.2, sy: c.s * 0.85, sz: c.s };
+  });
+  addInstanceList(woodCrateGeo, matLib.crateMetalMat, metalCrateItems, group, true, true, metalCrateDevMeta);
 
   // 3. Concrete Jersey Barriers (InstancedMesh + Colliders)
   const jbShape = new THREE.Shape();
@@ -526,16 +612,23 @@ export function buildProps(texLib, matLib) {
     { x: 47.0, z: -1.5, ry: 0.05 },
     { x: -49.5, z: -23.0, ry: 0.12 },
   ];
-  addInstanceList(
-    jbGeo,
-    matLib.concreteMat,
-    barriers.map((b) => {
-      const gy = groundHeightAt(b.x, b.z);
-      addShadow(b.x, gy, b.z, 1.0, 2.5);
-      return { x: b.x, y: gy, z: b.z, ry: b.ry };
-    }),
-    group,
-  );
+  const jbDevMeta = [];
+  const jbItems = barriers.map((b, i) => {
+    const gy = groundHeightAt(b.x, b.z);
+    const shadowIndex = addShadow(b.x, gy, b.z, 1.0, 2.5);
+    jbDevMeta.push({
+      id: `jb-${i}`,
+      name: `Concrete Barrier #${i + 1}`,
+      category: 'prop',
+      colliderId: `jb-${i}`,
+      x: b.x,
+      y: gy,
+      z: b.z,
+      shadowIndex,
+    });
+    return { x: b.x, y: gy, z: b.z, ry: b.ry };
+  });
+  addInstanceList(jbGeo, matLib.concreteMat, jbItems, group, true, true, jbDevMeta);
   barriers.forEach((b, i) => {
     const cos = Math.abs(Math.cos(b.ry));
     const sin = Math.abs(Math.sin(b.ry));
@@ -556,12 +649,22 @@ export function buildProps(texLib, matLib) {
     [40.2, 22.4, '#8B4A2B'], [53.0, 26.5, '#5A6B4E'], [-19.5, 24.0, '#8B4A2B'],
     [5.5, 12.0, '#3A5568'], [-25.0, 35.0, '#8B4A2B'],
   ];
-  addInstanceList(
-    barrelGeo,
-    barrelMat,
-    barrelSpecs.map(([x, z, hex]) => ({ x, y: groundHeightAt(x, z), z, color: new THREE.Color(hex) })),
-    group,
-  );
+  const barrelDevMeta = [];
+  const barrelItems = barrelSpecs.map(([x, z, hex], i) => {
+    const gy = groundHeightAt(x, z);
+    barrelDevMeta.push({
+      id: `barrel-${i}`,
+      name: `Oil Drum #${i + 1}`,
+      category: 'prop',
+      colliderId: null,
+      x,
+      y: gy,
+      z,
+      shadowIndex: null,
+    });
+    return { x, y: gy, z, color: new THREE.Color(hex) };
+  });
+  addInstanceList(barrelGeo, barrelMat, barrelItems, group, true, true, barrelDevMeta);
   disposables.push(barrelGeo, barrelMat);
 
   const sandbagGeo = new THREE.CapsuleGeometry(0.135, 0.25, 4, 6);
@@ -600,7 +703,17 @@ export function buildProps(texLib, matLib) {
   addSandbagWall(28.5, -17.0, -0.35, 4, 3);
   addSandbagWall(34.5, 19.5, 0.25, 4, 3);
   addSandbagWall(49.0, -2.5, 1.57, 4, 3);
-  addInstanceList(sandbagGeo, sandbagMat, sandbagItems, group);
+  const sandbagDevMeta = sandbagItems.map((sb, i) => ({
+    id: `sandbag-${i}`,
+    name: `Sandbag #${i + 1}`,
+    category: 'prop',
+    colliderId: null,
+    x: sb.x,
+    y: sb.y,
+    z: sb.z,
+    shadowIndex: null,
+  }));
+  addInstanceList(sandbagGeo, sandbagMat, sandbagItems, group, true, true, sandbagDevMeta);
   disposables.push(sandbagGeo, sandbagMat);
 
   // 5. Dumpsters (T Spawn & Alley)
@@ -609,12 +722,23 @@ export function buildProps(texLib, matLib) {
   for (const [dx, dz, dry] of [[-68.0, -8.5, 0.25], [-64.5, -9.2, -0.1], [10.2, 18.5, 0.05]]) {
     const gy = groundHeightAt(dx, dz);
     const d = new THREE.Mesh(dumpsterGeo, dumpsterMat);
+    const dumpId = `dump-${dx}-${dz}`;
     d.position.set(dx, gy + 0.625, dz);
     d.rotation.y = dry;
     d.castShadow = true;
     d.receiveShadow = true;
+    d.userData.devItem = {
+      id: dumpId,
+      name: 'Green Dumpster',
+      category: 'prop',
+      colliderId: dumpId,
+      x: dx,
+      y: gy,
+      z: dz,
+      shadowIndices: [],
+    };
     group.add(d);
-    propColliders.push({ id: `dump-${dx}-${dz}`, minX: dx - 1.0, maxX: dx + 1.0, minY: 0, maxY: 1.25, minZ: dz - 0.8, maxZ: dz + 0.8, tag: 'prop' });
+    propColliders.push({ id: dumpId, minX: dx - 1.0, maxX: dx + 1.0, minY: 0, maxY: 1.25, minZ: dz - 0.8, maxZ: dz + 0.8, tag: 'prop' });
   }
   disposables.push(dumpsterGeo, dumpsterMat);
 
@@ -731,7 +855,17 @@ export function buildProps(texLib, matLib) {
       color: new THREE.Color(clothColors[(i + 2) % clothColors.length]),
     });
   }
-  addInstanceList(clothGeo, matLib.clothMat, clothItems, group, true, false);
+  const clothDevMeta = clothItems.map((ci, i) => ({
+    id: `cloth-${i}`,
+    name: `Hanging Laundry #${i + 1}`,
+    category: 'prop',
+    colliderId: null,
+    x: ci.x,
+    y: ci.y,
+    z: ci.z,
+    shadowIndex: null,
+  }));
+  addInstanceList(clothGeo, matLib.clothMat, clothItems, group, true, false, clothDevMeta);
   disposables.push(clothGeo);
 
   // Contact shadow decals under major crates/barriers/props
@@ -741,32 +875,16 @@ export function buildProps(texLib, matLib) {
     transparent: true,
     depthWrite: false,
     opacity: 0.65,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
   });
-  addInstanceList(shadowPlaneGeo, shadowMat, shadowPlanes, group, false, false);
+  const shadowInst = addInstanceList(shadowPlaneGeo, shadowMat, shadowPlanes, group, false, false);
+  if (shadowInst) {
+    shadowInst.userData.isContactShadowInst = true;
+    group.userData.shadowInst = shadowInst;
+  }
   disposables.push(shadowPlaneGeo, shadowMat);
-
-  // Merge prop geometry buckets
-  const redMat = new THREE.MeshStandardMaterial({ color: '#C8472D', roughness: 0.62, metalness: 0.18 });
-  const blueMat = new THREE.MeshStandardMaterial({ color: '#396082', roughness: 0.64, metalness: 0.22 });
-  const brassMat = new THREE.MeshStandardMaterial({ color: '#C89E4A', roughness: 0.28, metalness: 0.72 });
-  const burlapMat = new THREE.MeshStandardMaterial({ color: '#A88A5A', roughness: 0.95 });
-  const terracottaMat = new THREE.MeshStandardMaterial({ color: '#AC5C3C', roughness: 0.88 });
-  const whiteMat = new THREE.MeshStandardMaterial({ color: '#DFD8C8', roughness: 0.75 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: '#272624', roughness: 0.85, metalness: 0.12 });
-  disposables.push(redMat, blueMat, brassMat, burlapMat, terracottaMat, whiteMat, darkMat);
-
-  mergeBucket(woodBucket, matLib.woodMat, group, disposables);
-  mergeBucket(steelBucket, matLib.cleanSteelMat, group, disposables);
-  mergeBucket(rustBucket, matLib.rustySteelMat, group, disposables);
-  mergeBucket(concreteBucket, matLib.concreteMat, group, disposables);
-  mergeBucket(redBucket, redMat, group, disposables);
-  mergeBucket(blueBucket, blueMat, group, disposables);
-  mergeBucket(tealBucket, matLib.tealShutterMat, group, disposables);
-  mergeBucket(brassBucket, brassMat, group, disposables);
-  mergeBucket(burlapBucket, burlapMat, group, disposables);
-  mergeBucket(terracottaBucket, terracottaMat, group, disposables);
-  mergeBucket(whiteBucket, whiteMat, group, disposables);
-  mergeBucket(darkBucket, darkMat, group, disposables);
 
   // Floating Desert Dust Particles (THREE.Points)
   const dustCount = 260;

@@ -56,10 +56,11 @@ export function buildDetailedDoor(spec = {}, matLib, disposables = []) {
   addBox(w + 0.34, 0.1, recessDepth + 0.38, 0, 0.05, -recessDepth * 0.5 + 0.14, sillMat);
   addBox(w + 0.48, 0.07, 0.34, 0, 0.035, 0.24, matLib.plinthMat);
 
-  // 2. Deep Recessed Dark Stone Jambs & Lintel / Voussoirs
+  // 2. Deep Recessed Dark Stone Jambs & Lintel / Voussoirs (inset inside revealBucket)
   const jambThick = 0.095;
-  addBox(jambThick, h, recessDepth + 0.05, -w * 0.5 + jambThick * 0.5, h * 0.5, -recessDepth * 0.5 + 0.02, jambMat);
-  addBox(jambThick, h, recessDepth + 0.05, w * 0.5 - jambThick * 0.5, h * 0.5, -recessDepth * 0.5 + 0.02, jambMat);
+  const innerDoorDepth = Math.max(0.12, recessDepth - 0.02);
+  addBox(jambThick, h - 0.02, innerDoorDepth, -w * 0.5 + jambThick * 0.5 + 0.008, h * 0.5 - 0.01, -recessDepth * 0.5 - 0.01, jambMat);
+  addBox(jambThick, h - 0.02, innerDoorDepth, w * 0.5 - jambThick * 0.5 - 0.008, h * 0.5 - 0.01, -recessDepth * 0.5 - 0.01, jambMat);
 
   if (type === 'arched_entry') {
     const archH = 0.34;

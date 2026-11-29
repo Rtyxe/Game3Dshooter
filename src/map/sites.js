@@ -79,32 +79,46 @@ function makeZoneBorderStrip(minX, maxX, minZ, maxZ, colorHex, parent, disposabl
     color: colorHex,
     roughness: 0.85,
     metalness: 0.05,
+    depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
-  const hGeo = new THREE.PlaneGeometry(w, t);
-  const vGeo = new THREE.PlaneGeometry(t, d);
-  hGeo.rotateX(-Math.PI / 2);
-  vGeo.rotateX(-Math.PI / 2);
 
-  const top = new THREE.Mesh(hGeo, mat);
-  top.position.set(cx, groundHeightAt(cx, minZ) + 0.025, minZ);
-  const bot = new THREE.Mesh(hGeo, mat);
-  bot.position.set(cx, groundHeightAt(cx, maxZ) + 0.025, maxZ);
-  const left = new THREE.Mesh(vGeo, mat);
-  left.position.set(minX, groundHeightAt(minX, cz) + 0.025, cz);
-  const right = new THREE.Mesh(vGeo, mat);
-  right.position.set(maxX, groundHeightAt(maxX, cz) + 0.025, cz);
+  const makeConformedStrip = (len, width, segX, segZ, worldX, worldZ) => {
+    const geo = new THREE.PlaneGeometry(len, width, segX, segZ);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = worldX + pos.getX(i);
+      const vz = worldZ + pos.getZ(i);
+      pos.setY(i, groundHeightAt(vx, vz) + 0.032);
+    }
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(worldX, 0, worldZ);
+    disposables.push(geo);
+    return mesh;
+  };
+
+  const hSegs = Math.max(6, Math.ceil(w / 2.0));
+  const vSegs = Math.max(6, Math.ceil(d / 2.0));
+  const top = makeConformedStrip(w, t, hSegs, 1, cx, minZ);
+  const bot = makeConformedStrip(w, t, hSegs, 1, cx, maxZ);
+  const left = makeConformedStrip(t, d, 1, vSegs, minX, cz);
+  const right = makeConformedStrip(t, d, 1, vSegs, maxX, cz);
 
   parent.add(top, bot, left, right);
-  disposables.push(mat, hGeo, vGeo);
+  disposables.push(mat);
 }
 
-function addIndustrialTank(x, z, radius, length, horizontal, rotY, parent, matLib, tankMat, disposables) {
+function addIndustrialTank(x, z, radius, length, horizontal, rotY, parent, matLib, tankMat, disposables, id = '') {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = rotY;
+  if (id) {
+    g.userData.devItem = { id, name: id, category: 'landmark', colliderId: id, x, y: 0, z };
+  }
 
   const cylGeo = new THREE.CylinderGeometry(radius, radius, length, 22);
   const capGeo = new THREE.SphereGeometry(radius, 18, 12);
@@ -184,6 +198,11 @@ function addIndustrialTank(x, z, radius, length, horizontal, rotY, parent, matLi
     disposables.push(baseGeo);
   }
 
+  if (id) {
+    g.traverse((obj) => {
+      if (obj.isMesh) obj.userData.noBatch = true;
+    });
+  }
   parent.add(g);
 }
 
@@ -209,17 +228,17 @@ export function buildSites(texLib, matLib) {
   aPodium.receiveShadow = true;
   group.add(aPodium);
 
-  const aDecalGeo = new THREE.PlaneGeometry(14, 14);
+  const aDecalGeo = new THREE.PlaneGeometry(8, 8);
   aDecalGeo.rotateX(-Math.PI / 2);
   const aDecal = new THREE.Mesh(aDecalGeo, matLib.aHazardMat);
-  aDecal.position.set(35, 0.715, -35);
+  aDecal.position.set(35, 0.718, -35);
   aDecal.receiveShadow = true;
   group.add(aDecal);
 
   const aApronGeo = new THREE.PlaneGeometry(15, 15);
   aApronGeo.rotateX(-Math.PI / 2);
   const aApron = new THREE.Mesh(aApronGeo, matLib.aHazardMat);
-  aApron.position.set(35, 0.025, -35);
+  aApron.position.set(35, 0.016, -35);
   aApron.receiveShadow = true;
   group.add(aApron);
 
@@ -238,11 +257,17 @@ export function buildSites(texLib, matLib) {
   const warnMat = new THREE.MeshStandardMaterial({ map: warnTex, roughness: 0.7 });
   const warnBoardGeo = new THREE.BoxGeometry(1.3, 1.3, 0.08);
   const warnBoard = new THREE.Mesh(warnBoardGeo, warnMat);
-  warnBoard.position.set(41, 1.75, -26.5);
+  warnBoard.position.set(0, 1.75, 0);
+  warnBoard.userData.noBatch = true;
   const warnPostGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8);
   const warnPost = new THREE.Mesh(warnPostGeo, matLib.cleanSteelMat);
-  warnPost.position.set(41, 0.9, -26.5);
-  group.add(warnBoard, warnPost);
+  warnPost.position.set(0, 0.9, 0);
+  warnPost.userData.noBatch = true;
+  const warnGroup = new THREE.Group();
+  warnGroup.position.set(41, 0, -26.5);
+  warnGroup.userData.devItem = { id: 'a-warning-sign', name: 'A-Site Warning Sign', category: 'landmark', colliderId: null, x: 41, y: 0, z: -26.5 };
+  warnGroup.add(warnBoard, warnPost);
+  group.add(warnGroup);
   if (warnTex) disposables.push(warnTex);
   disposables.push(aPodiumGeo, aDecalGeo, aApronGeo, rampGeo, warnMat, warnBoardGeo, warnPostGeo);
 
@@ -274,11 +299,11 @@ export function buildSites(texLib, matLib) {
   const blueTankMat = new THREE.MeshStandardMaterial({ color: '#3D5D7A', roughness: 0.54, metalness: 0.4 });
   disposables.push(bPodiumGeo, bDecalGeo, tankMat, blueTankMat);
 
-  addIndustrialTank(45, 20.5, 1.55, 7.6, true, 0, group, matLib, tankMat, disposables);
-  addIndustrialTank(58.5, 32, 2.2, 8.8, true, Math.PI / 2, group, matLib, blueTankMat, disposables);
-  addIndustrialTank(45, 44.5, 1.45, 7.6, true, 0, group, matLib, tankMat, disposables);
-  addIndustrialTank(36.5, 42, 1.35, 5.6, false, 0, group, matLib, blueTankMat, disposables);
-  addIndustrialTank(36.5, 46, 1.35, 5.6, false, 0, group, matLib, tankMat, disposables);
+  addIndustrialTank(45, 20.5, 1.55, 7.6, true, 0, group, matLib, tankMat, disposables, 'b-tank-north');
+  addIndustrialTank(58.5, 32, 2.2, 8.8, true, Math.PI / 2, group, matLib, blueTankMat, disposables, 'b-tank-east');
+  addIndustrialTank(45, 44.5, 1.45, 7.6, true, 0, group, matLib, tankMat, disposables, 'b-tank-south');
+  addIndustrialTank(36.5, 42, 1.35, 5.6, false, 0, group, matLib, blueTankMat, disposables, 'b-silo-sw1');
+  addIndustrialTank(36.5, 46, 1.35, 5.6, false, 0, group, matLib, tankMat, disposables, 'b-silo-sw2');
 
   // Overhead pipe network & valve wheels
   const pipeGeo = new THREE.CylinderGeometry(0.18, 0.18, 18, 10);
@@ -302,7 +327,7 @@ export function buildSites(texLib, matLib) {
   const parkPadGeo = new THREE.PlaneGeometry(24, 20);
   parkPadGeo.rotateX(-Math.PI / 2);
   const parkPad = new THREE.Mesh(parkPadGeo, matLib.parkingGroundMat);
-  parkPad.position.set(57, 0.02, -1);
+  parkPad.position.set(57, 0.015, -1);
   parkPad.receiveShadow = true;
   group.add(parkPad);
 
@@ -334,6 +359,10 @@ export function buildSites(texLib, matLib) {
   );
   mon.position.set(-0.2, 1.32, 0.72);
   boothGroup.add(boothBase, boothGlass, boothRoof, desk, mon);
+  boothGroup.userData.devItem = { id: 'ct-guard-booth', name: 'CT Guard Booth', category: 'landmark', colliderId: 'ct-guard-booth', x: 44.7, y: 0, z: -6.7 };
+  boothGroup.traverse((obj) => {
+    if (obj.isMesh) obj.userData.noBatch = true;
+  });
   group.add(boothGroup);
   disposables.push(desk.geometry, mon.geometry, mon.material);
 
@@ -345,7 +374,7 @@ export function buildSites(texLib, matLib) {
   gateArmPivot.rotation.x = 0.32;
   const gateArm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 3.0), valveMat);
   gateArm.position.set(0, 0, 1.5);
-  const gateStripe = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.104, 0.8), matLib.concreteMat);
+  const gateStripe = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.12, 0.8), matLib.concreteMat);
   gateStripe.position.set(0, 0, 1.5);
   gateArmPivot.add(gateArm, gateStripe);
   group.add(gatePost, gateArmPivot);
@@ -361,12 +390,18 @@ export function buildSites(texLib, matLib) {
   const tacTex = makeTacticalMapTexture();
   const tacMat = new THREE.MeshStandardMaterial({ map: tacTex, roughness: 0.7 });
   const tacTable = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 1.25), matLib.crateMetalMat);
-  tacTable.position.set(61, 1.52, 9.5);
+  tacTable.position.set(0, 1.52, 0);
   tacTable.castShadow = true;
+  tacTable.userData.noBatch = true;
   const tacMapMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.05), tacMat);
   tacMapMesh.rotation.x = -Math.PI / 2;
-  tacMapMesh.position.set(61, 1.96, 9.5);
-  group.add(tacTable, tacMapMesh);
+  tacMapMesh.position.set(0, 1.96, 0);
+  tacMapMesh.userData.noBatch = true;
+  const tacGroup = new THREE.Group();
+  tacGroup.position.set(61, 0, 9.5);
+  tacGroup.userData.devItem = { id: 'ct-tactical-table', name: 'CT Tactical Table', category: 'landmark', colliderId: null, x: 61, y: 1.5, z: 9.5 };
+  tacGroup.add(tacTable, tacMapMesh);
+  group.add(tacGroup);
   if (tacTex) disposables.push(tacTex);
   disposables.push(tacMat, tacTable.geometry, tacMapMesh.geometry);
 
@@ -394,10 +429,6 @@ export function buildSites(texLib, matLib) {
   grafMesh.position.set(-70.92, 2.4, 15.0);
   grafMesh.rotation.y = Math.PI / 2;
   group.add(grafMesh);
-  const grafGround = new THREE.Mesh(grafGeo, matLib.graffitiMat);
-  grafGround.rotation.x = -Math.PI / 2;
-  grafGround.position.set(-59, groundHeightAt(-59, 19) + 0.025, 19);
-  group.add(grafGround);
   disposables.push(grafGeo);
 
   void texLib;

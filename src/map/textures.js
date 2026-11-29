@@ -841,12 +841,6 @@ function createSiteAHazardTexture(maxAniso) {
   }
   ctx.restore();
 
-  ctx.fillStyle = '#D9482B';
-  ctx.font = 'bold 210px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('A', 256, 266);
-
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = maxAniso;
@@ -865,12 +859,6 @@ function createSiteBTexture(maxAniso) {
 
   ctx.fillStyle = 'rgba(62, 111, 181, 0.28)';
   ctx.fillRect(44, 44, 424, 424);
-
-  ctx.fillStyle = '#EEF3F8';
-  ctx.font = 'bold 210px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('B', 256, 264);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;

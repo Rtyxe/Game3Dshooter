@@ -6,14 +6,14 @@ import { SSAOPass } from 'three/examples/jsm/postprocessing/SSAOPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { VignetteShader } from 'three/examples/jsm/shaders/VignetteShader.js';
-import { ColorCorrectionShader } from 'three/examples/jsm/shaders/ColorCorrectionShader.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 
 /**
  * High-Contrast Post-Processing Pipeline (src/map/postfx.js)
- * - Tight crevice SSAO on High/Ultra for deep window reveals & sill overhangs
- * - Restrained UnrealBloom (threshold 0.90, strength 0.16)
- * - Crisp Desert Golden-Hour Contrast Grade + Subtle Vignette + SMAA
+ * - Half-resolution crevice SSAO on High/Ultra for deep window reveals without 4x fillrate penalty
+ * - Half-resolution restrained UnrealBloom (threshold 0.90, strength 0.16)
+ * - Single consolidated DesertFilmGradeShader (ColorCorrection + Vignette + CA + S-curve + Grain + Pause Blur)
+ * - Fast FXAA on Medium/High, SMAA on Ultra
  */
 
 const DesertFilmGradeShader = {
@@ -23,6 +23,10 @@ const DesertFilmGradeShader = {
     uCaAmount: { value: 0.0006 },
     uGrainAmount: { value: 0.014 },
     uBlurAmount: { value: 0.0 },
+    uPowRGB: { value: new THREE.Vector3(1.02, 1.03, 1.07) },
+    uMulRGB: { value: new THREE.Vector3(1.04, 1.01, 0.95) },
+    uVignetteOffset: { value: 1.06 },
+    uVignetteDarkness: { value: 0.58 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -37,6 +41,10 @@ const DesertFilmGradeShader = {
     uniform float uCaAmount;
     uniform float uGrainAmount;
     uniform float uBlurAmount;
+    uniform vec3 uPowRGB;
+    uniform vec3 uMulRGB;
+    uniform float uVignetteOffset;
+    uniform float uVignetteDarkness;
     varying vec2 vUv;
 
     float rand(vec2 co) {
@@ -64,12 +72,21 @@ const DesertFilmGradeShader = {
         col = mix(col, blurCol, clamp(uBlurAmount * 0.85, 0.0, 0.85));
       }
 
-      // Gentle S-curve contrast without crushing midtones
-      col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);
+      // Color correction (folded from ColorCorrectionShader)
+      col = uMulRGB * pow(max(col, vec3(0.0)), uPowRGB);
+
+      // Vignette (folded from VignetteShader)
+      vec2 vUvVig = (vUv - vec2(0.5)) * vec2(uVignetteOffset);
+      col = mix(col, col * (1.0 - uVignetteDarkness), dot(vUvVig, vUvVig));
+
+      // Gentle S-curve contrast on LDR range only, preserving HDR highlights (>1.0) so warm sun isn't inverted
+      vec3 c = clamp(col, 0.0, 1.0);
+      vec3 curved = c * c * (3.0 - 2.0 * c) + max(col - 1.0, vec3(0.0));
+      col = mix(col, curved, 0.14);
 
       float grain = (rand(vUv + fract(uTime)) - 0.5) * uGrainAmount;
       col += grain;
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+      gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
     }
   `,
 };
@@ -81,62 +98,82 @@ export function setupPostProcessing(scene, camera, renderer, options = {}) {
   let ssaoPass = null;
   let bloomPass = null;
   let gradePass = null;
+  let fxaaPass = null;
   let smaaPass = null;
   let postEnabled = !isSoftwareGl && quality !== 'low';
+  let currentQuality = quality;
+  let ssaoUserOverride = null;
 
   if (!isSoftwareGl) {
-    const w = window.innerWidth || 1280;
-    const h = window.innerHeight || 720;
+    const size = new THREE.Vector2();
+    renderer.getSize(size);
+    const w = Math.max(1, size.x || window.innerWidth || 1280);
+    const h = Math.max(1, size.y || window.innerHeight || 720);
+    const hw = Math.max(1, Math.floor(w * 0.5));
+    const hh = Math.max(1, Math.floor(h * 0.5));
+    const pr = renderer.getPixelRatio();
+
     composer = new EffectComposer(renderer);
 
     const renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
-    ssaoPass = new SSAOPass(scene, camera, w, h);
-    ssaoPass.kernelRadius = 5.5;
+    ssaoPass = new SSAOPass(scene, camera, hw, hh, 14);
+    ssaoPass.kernelRadius = 4.5;
     ssaoPass.minDistance = 0.0018;
     ssaoPass.maxDistance = 0.075;
     ssaoPass.output = SSAOPass.OUTPUT.Default;
     ssaoPass.enabled = quality === 'high' || quality === 'ultra';
     composer.addPass(ssaoPass);
 
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.32, 0.9);
-    bloomPass.enabled = quality !== 'low';
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(hw, hh), 0.16, 0.32, 0.9);
+    bloomPass.enabled = quality === 'high' || quality === 'ultra';
     composer.addPass(bloomPass);
-
-    const colorPass = new ShaderPass(ColorCorrectionShader);
-    colorPass.uniforms.powRGB.value.set(1.02, 1.03, 1.07);
-    colorPass.uniforms.mulRGB.value.set(1.04, 1.01, 0.95);
-    composer.addPass(colorPass);
-
-    const vignettePass = new ShaderPass(VignetteShader);
-    vignettePass.uniforms.offset.value = 1.06;
-    vignettePass.uniforms.darkness.value = 0.58;
-    composer.addPass(vignettePass);
 
     gradePass = new ShaderPass(DesertFilmGradeShader);
     composer.addPass(gradePass);
 
-    smaaPass = new SMAAPass(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
-    smaaPass.enabled = quality === 'high' || quality === 'ultra';
-    composer.addPass(smaaPass);
-
+    // OutputPass performs ACESFilmicToneMapping + sRGB conversion before FXAA/SMAA
     const outputPass = new OutputPass();
     composer.addPass(outputPass);
+
+    fxaaPass = new ShaderPass(FXAAShader);
+    fxaaPass.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr));
+    fxaaPass.enabled = quality === 'medium' || quality === 'high';
+    composer.addPass(fxaaPass);
+
+    smaaPass = new SMAAPass(Math.round(w * pr), Math.round(h * pr));
+    smaaPass.enabled = quality === 'ultra';
+    composer.addPass(smaaPass);
   }
 
   const resize = (w, h) => {
-    if (composer) composer.setSize(w, h);
-    if (ssaoPass) ssaoPass.setSize(w, h);
-    if (bloomPass) bloomPass.resolution.set(w, h);
-    if (smaaPass) smaaPass.setSize(w, h);
+    if (!composer) return;
+    const safeW = Math.max(1, w);
+    const safeH = Math.max(1, h);
+    const hw = Math.max(1, Math.floor(safeW * 0.5));
+    const hh = Math.max(1, Math.floor(safeH * 0.5));
+    const pr = renderer.getPixelRatio();
+
+    composer.setSize(safeW, safeH);
+    if (ssaoPass) ssaoPass.setSize(hw, hh);
+    if (bloomPass) bloomPass.setSize(hw, hh);
+    if (fxaaPass) fxaaPass.material.uniforms.resolution.value.set(1 / (safeW * pr), 1 / (safeH * pr));
+    if (smaaPass) smaaPass.setSize(Math.round(safeW * pr), Math.round(safeH * pr));
   };
 
   const applyQuality = (nextQuality) => {
+    currentQuality = nextQuality;
+    ssaoUserOverride = null;
     postEnabled = !isSoftwareGl && nextQuality !== 'low';
-    if (ssaoPass) ssaoPass.enabled = nextQuality === 'high' || nextQuality === 'ultra';
-    if (bloomPass) bloomPass.enabled = nextQuality !== 'low';
-    if (smaaPass) smaaPass.enabled = nextQuality === 'high' || nextQuality === 'ultra';
+    if (ssaoPass) ssaoPass.enabled = nextQuality === 'ultra';
+    if (bloomPass) bloomPass.enabled = nextQuality === 'high' || nextQuality === 'ultra';
+    if (fxaaPass) fxaaPass.enabled = nextQuality === 'medium' || nextQuality === 'high';
+    if (smaaPass) smaaPass.enabled = nextQuality === 'ultra';
+
+    const size = new THREE.Vector2();
+    renderer.getSize(size);
+    resize(size.x, size.y);
   };
 
   const render = (s, cam, elapsed = 0, isPaused = false) => {
@@ -157,8 +194,14 @@ export function setupPostProcessing(scene, camera, renderer, options = {}) {
     bloomPass,
     setPostProcessingEnabled: (enabled) => {
       postEnabled = !isSoftwareGl && enabled;
+      if (ssaoPass && ssaoUserOverride !== null) {
+        ssaoPass.enabled = ssaoUserOverride;
+      } else if (ssaoPass) {
+        ssaoPass.enabled = currentQuality === 'ultra';
+      }
     },
     setSsaoEnabled: (enabled) => {
+      ssaoUserOverride = enabled;
       if (ssaoPass) ssaoPass.enabled = enabled;
     },
     applyQuality,

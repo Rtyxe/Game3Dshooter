@@ -15,6 +15,9 @@ import { createMapRenderer, detectSoftwareWebGL } from '../core/renderer.js';
 import { createDebugState, recordShaderError } from '../debug/debugPanel.js';
 import { setupLightingAndPostProcessing } from './lighting';
 import { CameraMode, PlayerController, PlayerHudSnapshot } from './player';
+import { createDevObjectEditor, DevObjectCategory, DevObjectInfo } from './devEditor';
+
+export type { DevObjectCategory, DevObjectInfo };
 
 export interface EngineProfilerStats {
   fps: number;
@@ -92,6 +95,16 @@ export interface MapEngineHandle {
   getBuildingsList: () => BuildingInspectorInfo[];
   rebuildBuilding: (index: number, newSeed?: number) => BuildingInspectorInfo | null;
   getRenderDebugReport: () => RenderDebugReport;
+  getDevObjects: () => DevObjectInfo[];
+  getDeletedDevIds: () => string[];
+  selectDevObject: (id: string | null) => DevObjectInfo | null;
+  pickDevObjectAtScreen: (ndcX: number, ndcY: number) => DevObjectInfo | null;
+  pickDevObjectAtCrosshair: () => DevObjectInfo | null;
+  deleteDevObject: (id: string) => boolean;
+  restoreDevObject: (id: string) => boolean;
+  restoreAllDevObjects: () => number;
+  setDevPersist: (enabled: boolean) => void;
+  getDevPersist: () => boolean;
   getQuality: () => QualityLevel;
   getMode: () => CameraMode;
   dispose: () => void;
@@ -112,8 +125,8 @@ export async function createMapEngine(
   const camera = new THREE.PerspectiveCamera(
     74,
     (mountEl.clientWidth || window.innerWidth) / (mountEl.clientHeight || window.innerHeight),
-    0.15,
-    380,
+    0.24,
+    330,
   );
 
   // Always yield a tiny macrotask tick so UI hydration & progress bar never stall
@@ -145,20 +158,35 @@ export async function createMapEngine(
 
   callbacks.onLoadProgress(95, 'Calibrating lighting, LOD & post-processing...');
   await yieldFrame();
+  // Disable heavy outdoor SpotLights ONCE before shader compilation so NUM_SPOT_LIGHTS stays 0 at runtime
+  if (sitesRes.sewerSpotLight) sitesRes.sewerSpotLight.visible = false;
+  if (vehiclesRes.craneSpotLight) vehiclesRes.craneSpotLight.visible = false;
+  for (const l of vehiclesRes.vehicleSpotLights) l.visible = false;
+
   if (isSoftwareGl) {
-    // Under CPU SoftwareGL, keep Sun + Hemisphere + 1 Sewer light (disable 10+ extra Point/SpotLight fragment loops; interior emissive surfaces remain bright)
     for (const l of buildingsRes.interiorLights) l.visible = false;
     sitesRes.sewerLights.forEach((l, i) => {
       if (i > 0) l.visible = false;
     });
-    if (sitesRes.sewerSpotLight) sitesRes.sewerSpotLight.visible = false;
-    if (vehiclesRes.craneSpotLight) vehiclesRes.craneSpotLight.visible = false;
   }
   const lightingRig = setupLightingAndPostProcessing(scene, camera, renderer, isSoftwareGl, currentQuality);
 
   const staticColliders = buildStaticColliders().concat(propsRes.propColliders);
   const lodManager = createLODAndDebugManager(scene, buildingsRes.buildingEntries, staticColliders);
   lodManager.setQuality(currentQuality);
+
+  // Modulate PointLight intensity (NEVER .visible!) so Three.js never triggers mid-walk GLSL shader recompilation
+  const baseInteriorIntensity = buildingsRes.interiorLights.map((l) => l.intensity);
+  const _lightWorldPos = new THREE.Vector3();
+  const updateProximityLights = () => {
+    if (isSoftwareGl) return;
+    for (let i = 0; i < buildingsRes.interiorLights.length; i++) {
+      const l = buildingsRes.interiorLights[i];
+      l.getWorldPosition(_lightWorldPos);
+      l.intensity = camera.position.distanceToSquared(_lightWorldPos) < 784 ? baseInteriorIntensity[i] : 0;
+    }
+  };
+  updateProximityLights();
 
   let wallFallbackApplied = false;
   renderer.debug.onShaderError = (gl, program, glVertexShader, glFragmentShader) => {
@@ -211,10 +239,20 @@ export async function createMapEngine(
   );
 
   if (!isSoftwareGl) {
+    // Pre-compile all LOD0 & LOD1 building tiers upfront to prevent first-approach shader compile stutters
+    lodManager.setDisableLod(true);
+    lodManager.updateLOD(camera.position);
     renderer.compile(scene, camera);
+    lodManager.setDisableLod(false);
+    lodCounts = lodManager.updateLOD(camera.position);
   } else {
     lodCounts = lodManager.updateLOD(camera.position);
   }
+
+  const devEditor = createDevObjectEditor(scene, camera, staticColliders, () => {
+    lightingRig.invalidateShadowMap();
+    renderImmediate();
+  });
 
   callbacks.onLoadProgress(100, 'Sector ready');
 
@@ -286,6 +324,7 @@ export async function createMapEngine(
   const renderImmediate = () => {
     if (disposed) return;
     swDirty = false;
+    updateProximityLights();
     lodCounts = lodManager.updateLOD(camera.position);
     lightingRig.render(scene, camera, clock.elapsedTime, paused);
     lastCamPos.copy(camera.position);
@@ -310,6 +349,10 @@ export async function createMapEngine(
       lightingRig.updateSky(elapsed);
       lodCounts = lodManager.updateLOD(camera.position);
 
+      if (camMoved) {
+        updateProximityLights();
+      }
+
       const snap = player.getSnapshot();
       audio.update(dt, elapsed, snap.zone, snap.y);
 
@@ -333,7 +376,7 @@ export async function createMapEngine(
     }
 
     hudAccum += rawDt;
-    if (hudAccum >= 0.08 && (!isSoftwareGl || didRender)) {
+    if (hudAccum >= 0.1 && (!isSoftwareGl || didRender)) {
       hudAccum = 0;
       emitHud();
     }
@@ -394,6 +437,7 @@ export async function createMapEngine(
     teleportTo: (zoneId: ZoneId) => {
       player.teleportTo(zoneId);
       player.update(0.016, clock.elapsedTime, paused);
+      lightingRig.invalidateShadowMap();
       renderImmediate();
       emitHud();
     },
@@ -429,6 +473,7 @@ export async function createMapEngine(
     },
     setDisableLod: (disabled: boolean) => {
       lodManager.setDisableLod(disabled);
+      lightingRig.invalidateShadowMap();
       renderImmediate();
       emitHud();
     },
@@ -471,8 +516,10 @@ export async function createMapEngine(
       if (!rec) return null;
       const seed = newSeed ?? Math.floor(Math.random() * 900000) + 1000;
       rec.rebuild(seed);
+      devEditor.refreshBuildingBindings(buildingsRes.buildingEntries);
       wallAudit = lodManager.runStartupWallAudit(texLib.matLib.fallbackWallMat);
       lodManager.refreshHelpers();
+      lightingRig.invalidateShadowMap();
       renderImmediate();
       return { id: rec.id, index: rec.index, archetype: rec.archetype, seed: rec.seed };
     },
@@ -481,6 +528,28 @@ export async function createMapEngine(
       zoneMeshStats: lodManager.getZoneMeshStats(),
       shaderErrors: [...debugState.shaderErrors],
     }),
+    getDevObjects: () => devEditor.getItems(),
+    getDeletedDevIds: () => devEditor.getDeletedIds(),
+    selectDevObject: (id: string | null) => {
+      const picked = devEditor.selectItem(id);
+      renderImmediate();
+      return picked;
+    },
+    pickDevObjectAtScreen: (ndcX: number, ndcY: number) => {
+      const picked = devEditor.pickAtNdc(ndcX, ndcY);
+      renderImmediate();
+      return picked;
+    },
+    pickDevObjectAtCrosshair: () => {
+      const picked = devEditor.pickAtCrosshair();
+      renderImmediate();
+      return picked;
+    },
+    deleteDevObject: (id: string) => devEditor.deleteItem(id),
+    restoreDevObject: (id: string) => devEditor.restoreItem(id),
+    restoreAllDevObjects: () => devEditor.restoreAll(),
+    setDevPersist: (enabled: boolean) => devEditor.setPersist(enabled),
+    getDevPersist: () => devEditor.getPersist(),
     getQuality: () => currentQuality,
     getMode: () => player.mode,
     dispose: () => {
@@ -493,6 +562,7 @@ export async function createMapEngine(
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       player.dispose(renderer.domElement);
+      devEditor.dispose();
       lodManager.dispose();
       audio.dispose();
       lightingRig.dispose();

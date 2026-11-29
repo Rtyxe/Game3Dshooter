@@ -713,20 +713,22 @@ export function getLayeredGlassMaterials(sharedPool, options = {}) {
   const hasCutoutHoles = Boolean(
     crackData?.cutoutAlphaMap && glassType === 'tempered' && (effMode === 'shattered' || effMode === 'missing'),
   );
+  const useTransmission = !isSoftwareGl && !hasCutoutHoles && sharedPool?.enableTransmission !== false;
 
   // Layer 1: Optical glass
   const baseMat = new THREE.MeshPhysicalMaterial({
     color: '#CFE6E0',
-    metalness: 0.0,
-    roughness: effMode === 'intact' ? 0.03 : 0.06,
-    transmission: isSoftwareGl || hasCutoutHoles ? 0 : 0.9,
+    metalness: 0.12,
+    roughness: effMode === 'intact' ? 0.04 : 0.07,
+    envMapIntensity: 1.35,
+    transmission: useTransmission ? 0.9 : 0,
     transparent: true,
-    opacity: isSoftwareGl || hasCutoutHoles ? 0.38 : 1.0,
+    opacity: useTransmission ? 1.0 : 0.38,
     ior: 1.5,
-    thickness: 0.01,
+    thickness: useTransmission ? 0.01 : 0,
     attenuationColor: new THREE.Color('#AFDCD0'),
     attenuationDistance: 0.4,
-    clearcoat: 1.0,
+    clearcoat: isSoftwareGl ? 0.0 : 1.0,
     clearcoatRoughness: 0.04,
     alphaMap: hasCutoutHoles ? crackData.cutoutAlphaMap : null,
     alphaTest: hasCutoutHoles ? 0.35 : 0,
@@ -750,8 +752,8 @@ export function getLayeredGlassMaterials(sharedPool, options = {}) {
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
       side: THREE.DoubleSide,
     });
   }
@@ -839,7 +841,7 @@ export function buildLayeredGlassGroup(panes, sharedPool, options = {}) {
     group.add(baseMesh);
 
     if (mats.damageMat) {
-      const dmgGeo = offsetGeometryAlongNormal(p.geo, 0.0018);
+      const dmgGeo = offsetGeometryAlongNormal(p.geo, 0.005);
       const dmgMesh = new THREE.Mesh(dmgGeo, mats.damageMat);
       dmgMesh.renderOrder = 3;
       group.add(dmgMesh);

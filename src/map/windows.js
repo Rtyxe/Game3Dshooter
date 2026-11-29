@@ -256,7 +256,7 @@ function buildGlassPaneAndShards(paneW, paneH, glassZ, glassState, matLib, rand,
 
   if (glassState === 'cracked') {
     const crackMesh = new THREE.Mesh(glassGeo, matLib.crackedGlassMat);
-    crackMesh.position.set(0, 0, glassZ + 0.004);
+    crackMesh.position.set(0, 0, glassZ + 0.014);
     gGroup.add(crackMesh);
   }
   disposables.push(glassGeo);
@@ -343,10 +343,12 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
     return group;
   }
 
-  // Jamb liners inside wall thickness (ensures 3D depth even in closeups)
-  addBox(jThick, h, recessDepth, -w * 0.5 + jThick * 0.5, 0, -recessDepth * 0.5, jambMat);
-  addBox(jThick, h, recessDepth, w * 0.5 - jThick * 0.5, 0, -recessDepth * 0.5, jambMat);
-  addBox(w, jThick, recessDepth, 0, h * 0.5 - jThick * 0.5, -recessDepth * 0.5, jambMat);
+  // Jamb liners recessed slightly inside wall reveal to avoid coplanar overlap with revealBucket
+  const innerJambDepth = Math.max(0.12, recessDepth - 0.04);
+  const innerJambZ = -recessDepth * 0.5 - 0.02;
+  addBox(jThick, h - 0.02, innerJambDepth, -w * 0.5 + jThick * 0.5 + 0.01, 0, innerJambZ, jambMat);
+  addBox(jThick, h - 0.02, innerJambDepth, w * 0.5 - jThick * 0.5 - 0.01, 0, innerJambZ, jambMat);
+  addBox(w - 0.02, jThick, innerJambDepth, 0, h * 0.5 - jThick * 0.5 - 0.01, innerJambZ, jambMat);
 
   // Projecting sloped bevelled stone sill (+9cm proud, 8cm thick) + drip undercut
   if (type !== 'shopfront') {

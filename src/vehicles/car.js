@@ -1261,7 +1261,7 @@ export function createCar(options = {}) {
     materials.contactShadowMat,
   );
   shadowPlane.rotation.x = -Math.PI / 2;
-  shadowPlane.position.y = 0.015;
+  shadowPlane.position.y = 0.038;
   shadowPlane.renderOrder = 1;
   root.add(shadowPlane);
 

@@ -327,7 +327,7 @@ export function applyWindSwayShader(mat, windUniforms, amp = 0.05) {
 }
 
 export function buildMaterialLibrary(texLib, opts = {}) {
-  const { quality = 'high', isSoftwareGl = false } = opts;
+  const { quality = 'high', isSoftwareGl = false, enableTransmission = false } = opts;
   const enablePom = !isSoftwareGl && (quality === 'high' || quality === 'ultra');
   const disposables = [];
   const windUniforms = { uWindTime: { value: 0 } };
@@ -530,18 +530,20 @@ export function buildMaterialLibrary(texLib, opts = {}) {
   );
 
   // 4. Physical Window Glass, Cracked Glass & Deep Shadowed Room Interiors
+  const useTransmission = !isSoftwareGl && enableTransmission;
   const windowGlassMat = new THREE.MeshPhysicalMaterial({
     color: '#223338',
-    roughness: 0.06,
-    metalness: 0.08,
+    roughness: 0.05,
+    metalness: 0.14,
     ior: 1.5,
-    reflectivity: 0.92,
+    reflectivity: 0.94,
+    envMapIntensity: 1.45,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    transmission: isSoftwareGl ? 0 : 0.78,
-    thickness: 0.04,
+    clearcoatRoughness: 0.05,
+    transmission: useTransmission ? 0.78 : 0,
+    thickness: useTransmission ? 0.04 : 0,
     transparent: true,
-    opacity: isSoftwareGl ? 0.3 : 1.0,
+    opacity: useTransmission ? 1.0 : 0.36,
     depthWrite: false,
   });
 
@@ -559,8 +561,8 @@ export function buildMaterialLibrary(texLib, opts = {}) {
     opacity: 0.92,
     depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
   });
   if (crackSet?.map) disposables.push(crackSet.map);
   if (crackSet?.alphaMap) disposables.push(crackSet.alphaMap);
@@ -635,6 +637,10 @@ export function buildMaterialLibrary(texLib, opts = {}) {
     clearcoatRoughness: 0.04,
     transparent: true,
     opacity: 0.86,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
   });
   disposables.push(roadSplatMat, sidewalkMat, desertRockMat, sewerFloorMat, sewerWallMat, puddleMat);
 
@@ -684,8 +690,8 @@ export function buildMaterialLibrary(texLib, opts = {}) {
       transparent: opacity < 1.0,
       opacity,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
     disposables.push(m);
     return m;

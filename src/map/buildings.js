@@ -114,8 +114,20 @@ export function buildBuildings(texLib, matLib, options = {}) {
 
   BUILDINGS.forEach((spec, idx) => {
     const initialSeed = customSeeds?.[idx] ?? 1100 + idx * 137;
+    const tagBuildingDevItem = (builtObj) => {
+      builtObj.group.userData.devItem = {
+        id: `bld-${idx}`,
+        name: spec.signText ? `Building #${idx} (${spec.signText})` : `Building #${idx} (${builtObj.archetype})`,
+        category: 'building',
+        colliderId: `bld-${idx}`,
+        x: spec.x,
+        y: spec.baseY ?? 0,
+        z: spec.z,
+      };
+    };
     let built = buildProceduralBuilding(spec, idx, matLib, signFactory, { seed: initialSeed });
     ensureBuildingWallsReady(built, spec, idx);
+    tagBuildingDevItem(built);
     buildingsContainer.add(built.group);
 
     const record = {
@@ -128,6 +140,8 @@ export function buildBuildings(texLib, matLib, options = {}) {
       rebuild: (nextSeed) => {
         const fresh = buildProceduralBuilding(spec, idx, matLib, signFactory, { seed: nextSeed });
         ensureBuildingWallsReady(fresh, spec, idx);
+        tagBuildingDevItem(fresh);
+        fresh.group.visible = built.group.visible;
         buildingsContainer.remove(built.group);
         disposeGroupResources(built.group);
         for (const d of built.disposables) d.dispose();
@@ -154,12 +168,12 @@ export function buildBuildings(texLib, matLib, options = {}) {
   const tealBucket = [];
   const wireBucket = [];
 
-  // 2. Mid-CT Gatehouse Sculpted Stone Archway Underpass (X = 33..41, Z = -4.8..+4.8)
-  const archSpan = 9.6;
+  // 2. Mid-CT Gatehouse Sculpted Stone Archway Underpass (inset cleanly inside B21/B22/B23)
+  const archSpan = 9.36;
   const archShape = new THREE.Shape();
   archShape.moveTo(-archSpan / 2, 0);
-  archShape.lineTo(-archSpan / 2, 4.2);
-  archShape.lineTo(archSpan / 2, 4.2);
+  archShape.lineTo(-archSpan / 2, 4.12);
+  archShape.lineTo(archSpan / 2, 4.12);
   archShape.lineTo(archSpan / 2, 0);
   archShape.lineTo(3.4, 0);
   archShape.absarc(0, 2.1, 3.4, 0, Math.PI, false);
@@ -167,15 +181,15 @@ export function buildBuildings(texLib, matLib, options = {}) {
   archShape.closePath();
 
   const archGeo = new THREE.ExtrudeGeometry(archShape, {
-    depth: 8.0,
+    depth: 7.72,
     bevelEnabled: true,
-    bevelThickness: 0.08,
-    bevelSize: 0.06,
+    bevelThickness: 0.06,
+    bevelSize: 0.05,
     bevelSegments: 2,
     curveSegments: 18,
   });
   archGeo.rotateY(Math.PI / 2);
-  archGeo.translate(33, 0, 0);
+  archGeo.translate(33.14, 0, 0);
   archGeo.computeBoundingBox();
   archGeo.computeBoundingSphere();
   if (archGeo.attributes.uv && !archGeo.attributes.uv2) {
@@ -189,8 +203,8 @@ export function buildBuildings(texLib, matLib, options = {}) {
   staticExtrasGroup.add(archMesh);
   disposables.push(archGeo);
 
-  // Sculpted stone voussoir trim & keystone on West & East arch faces
-  for (const ax of [32.92, 41.08]) {
+  // Sculpted stone voussoir trim & keystone proud of West & East arch faces
+  for (const ax of [33.0, 41.0]) {
     for (let i = 0; i < 11; i++) {
       const a = Math.PI * (0.08 + (i / 10) * 0.84);
       const isKey = i === 5;
@@ -199,8 +213,8 @@ export function buildBuildings(texLib, matLib, options = {}) {
       vGeo.translate(ax, 2.1 + Math.sin(a) * 3.5, Math.cos(a) * 3.5);
       (isKey ? darkJambBucket : corniceBucket).push(vGeo);
     }
-    for (const az of [-4.1, 4.1]) {
-      pushScaledBox(plinthBucket, 0.96, 0.95, 1.46, ax, 0.475, az, 0.3);
+    for (const az of [-4.05, 4.05]) {
+      pushScaledBox(plinthBucket, 0.96, 0.95, 1.36, ax, 0.475, az, 0.3);
     }
   }
 
@@ -233,27 +247,29 @@ export function buildBuildings(texLib, matLib, options = {}) {
     for (const side of sides) {
       const door = room.doors.find((d) => d.side === side);
       const isNS = side === 'N' || side === 'S';
-      const span = isNS ? room.w : room.d;
+      // Inset E/W walls inside N/S walls so corners butt-joint cleanly without overlapping
+      const span = isNS ? room.w : room.d - wallT * 2;
       const fixedCoord = isNS ? (side === 'N' ? room.z - hd : room.z + hd) : side === 'W' ? room.x - hw : room.x + hw;
       const centerAlong = isNS ? room.x : room.z;
+      const wallPlinthH = isNS ? 0.65 : 0.63;
 
       if (!door) {
         pushScaledBox(
           bucket,
-          isNS ? room.w : wallT,
+          isNS ? span : wallT,
           room.h,
-          isNS ? wallT : room.d,
+          isNS ? wallT : span,
           isNS ? room.x : fixedCoord,
           room.h / 2,
           isNS ? fixedCoord : room.z,
         );
         pushScaledBox(
           plinthBucket,
-          isNS ? room.w + 0.08 : wallT + 0.08,
-          0.65,
-          isNS ? wallT + 0.08 : room.d + 0.08,
+          isNS ? span + 0.08 : wallT + 0.08,
+          wallPlinthH,
+          isNS ? wallT + 0.08 : span,
           isNS ? room.x : fixedCoord,
-          0.325,
+          wallPlinthH * 0.5,
           isNS ? fixedCoord : room.z,
         );
       } else {
@@ -266,13 +282,13 @@ export function buildBuildings(texLib, matLib, options = {}) {
           const len = doorMin - wallMin;
           const mid = wallMin + len / 2;
           pushScaledBox(bucket, isNS ? len : wallT, room.h, isNS ? wallT : len, isNS ? mid : fixedCoord, room.h / 2, isNS ? fixedCoord : mid);
-          pushScaledBox(plinthBucket, isNS ? len + 0.05 : wallT + 0.08, 0.65, isNS ? wallT + 0.08 : len + 0.05, isNS ? mid : fixedCoord, 0.325, isNS ? fixedCoord : mid);
+          pushScaledBox(plinthBucket, isNS ? len + 0.04 : wallT + 0.08, wallPlinthH, isNS ? wallT + 0.08 : len, isNS ? mid : fixedCoord, wallPlinthH * 0.5, isNS ? fixedCoord : mid);
         }
         if (doorMax < wallMax - 0.1) {
           const len = wallMax - doorMax;
           const mid = doorMax + len / 2;
           pushScaledBox(bucket, isNS ? len : wallT, room.h, isNS ? wallT : len, isNS ? mid : fixedCoord, room.h / 2, isNS ? fixedCoord : mid);
-          pushScaledBox(plinthBucket, isNS ? len + 0.05 : wallT + 0.08, 0.65, isNS ? wallT + 0.08 : len + 0.05, isNS ? mid : fixedCoord, 0.325, isNS ? fixedCoord : mid);
+          pushScaledBox(plinthBucket, isNS ? len + 0.04 : wallT + 0.08, wallPlinthH, isNS ? wallT + 0.08 : len, isNS ? mid : fixedCoord, wallPlinthH * 0.5, isNS ? fixedCoord : mid);
         }
 
         // Lintel, dark stone reveal header & timber door frame jambs
@@ -319,32 +335,38 @@ export function buildBuildings(texLib, matLib, options = {}) {
     }
   }
 
-  // 5. Perimeter Fortified Walls with plinths, buttress pilasters, and stone coping
-  for (const w of PERIMETER_WALLS) {
+  // 5. Perimeter Fortified Walls with plinths, buttress pilasters, and stone coping (staggered per wall to prevent corner Z-fighting)
+  PERIMETER_WALLS.forEach((w, wIdx) => {
     const bIdx = w.paletteIndex % wallBuckets.length;
-    pushScaledBox(wallBuckets[bIdx], w.w, w.h, w.d, w.x, w.h / 2, w.z, 0.22);
-    pushScaledBox(plinthBucket, w.w + 0.14, 0.72, w.d + 0.14, w.x, 0.36, w.z, 0.28);
-    pushScaledBox(corniceBucket, w.w + 0.22, 0.22, w.d + 0.22, w.x, w.h + 0.11, w.z, 0.25);
-
     const isEW = w.w > w.d;
-    const len = isEW ? w.w : w.d;
+    const effW = isEW ? w.w : w.w - 0.03;
+    const effD = isEW ? w.d : w.d - 0.03;
+    const effH = w.h - (isEW ? 0 : 0.025) - (wIdx % 3) * 0.008;
+    const plinthH = 0.72 - (isEW ? 0 : 0.02) - (wIdx % 3) * 0.008;
+    const corniceH = isEW ? 0.22 : 0.20;
+
+    pushScaledBox(wallBuckets[bIdx], effW, effH, effD, w.x, effH / 2, w.z, 0.22);
+    pushScaledBox(plinthBucket, effW + 0.14, plinthH, effD + 0.14, w.x, plinthH * 0.5, w.z, 0.28);
+    pushScaledBox(corniceBucket, effW + 0.22, corniceH, effD + 0.22, w.x, effH + corniceH * 0.5, w.z, 0.25);
+
+    const len = isEW ? effW : effD;
     if (len >= 12) {
       const count = Math.floor(len / 8.0);
       for (let i = 1; i < count; i++) {
         const off = -len / 2 + (i / count) * len;
         pushScaledBox(
           darkJambBucket,
-          isEW ? 0.42 : w.w + 0.28,
-          w.h - 0.1,
-          isEW ? w.d + 0.28 : 0.42,
+          isEW ? 0.42 : effW + 0.28,
+          effH - 0.1,
+          isEW ? effD + 0.28 : 0.42,
           isEW ? w.x + off : w.x,
-          w.h * 0.5,
+          effH * 0.5,
           isEW ? w.z : w.z + off,
           0.25,
         );
       }
     }
-  }
+  });
 
   // 6. Distant Horizon Skyline + Minaret Landmark
   const vistaBlocks = [

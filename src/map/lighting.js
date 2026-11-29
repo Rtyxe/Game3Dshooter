@@ -139,6 +139,16 @@ export function setupLighting(scene, renderer, options = {}) {
   scene.add(sunLight.target, sunLight);
 
   const preset = getQualityPreset(quality);
+  const invalidateShadowMap = () => {
+    if (!isSoftwareGl && renderer.shadowMap.enabled) {
+      renderer.shadowMap.needsUpdate = true;
+    }
+  };
+
+  if (!isSoftwareGl) {
+    renderer.shadowMap.autoUpdate = false;
+  }
+
   const applyShadowQuality = (q) => {
     const p = getQualityPreset(q);
     const useShadows = !isSoftwareGl && p.shadows;
@@ -152,6 +162,7 @@ export function setupLighting(scene, renderer, options = {}) {
         sunLight.shadow.map?.dispose();
         sunLight.shadow.map = null;
       }
+      invalidateShadowMap();
     }
   };
 
@@ -165,8 +176,9 @@ export function setupLighting(scene, renderer, options = {}) {
     sunLight.shadow.camera.right = 92;
     sunLight.shadow.camera.top = 72;
     sunLight.shadow.camera.bottom = -72;
-    sunLight.shadow.bias = -0.00038;
-    sunLight.shadow.normalBias = 0.02;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.045;
+    invalidateShadowMap();
   }
 
   const hemiLight = new THREE.HemisphereLight('#88BBE0', '#5E4930', 0.45);
@@ -195,6 +207,7 @@ export function setupLighting(scene, renderer, options = {}) {
     const h = Math.cos(rad) * r;
     sunLight.position.set(h * 0.78, y, -h * 0.62);
     skyMat.uniforms.sunDir.value.copy(sunLight.position).normalize();
+    invalidateShadowMap();
   };
 
   return {
@@ -202,6 +215,7 @@ export function setupLighting(scene, renderer, options = {}) {
     skyMat,
     applyShadowQuality,
     setSunElevationDeg,
+    invalidateShadowMap,
     updateSky,
     dispose: () => disposables.forEach((d) => d.dispose()),
   };
