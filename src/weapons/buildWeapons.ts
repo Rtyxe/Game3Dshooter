@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AkWeaponId, ModelMetrics, PistolWeaponId, SniperWeaponId, WeaponId } from '../types/weapons';
+import { AkWeaponId, ModelMetrics, PistolWeaponId, SniperWeaponId, WeaponId } from './weaponSpec';
 import { buildPistolModel } from './buildPistols';
 import { buildSniperModel } from './buildSnipers';
 import { buildUsWeaponModel } from './buildUsWeapons';

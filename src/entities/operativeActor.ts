@@ -14,6 +14,8 @@ import {
 } from '../character/rigIkSolver';
 import { PLAYER_RADIUS, STAND_HEIGHT, sampleFloorHeight } from '../engine/physics';
 import { AABBCollider, ZoneId, getZoneAt } from '../map/layout';
+import { EquippedWeapon, WeaponAssetPool } from '../weapons/weaponFactory';
+import { FinishId, WeaponId } from '../weapons/weaponSpec';
 
 export type OperativeTeam = 'ct' | 't';
 
@@ -29,6 +31,8 @@ export interface OperativeSpawnConfig {
   operativeId: OperativeId;
   bodyBuild?: BodyBuildId;
   poseId?: PoseId;
+  weaponId?: WeaponId;
+  weaponFinish?: FinishId;
   x: number;
   y?: number;
   z: number;
@@ -46,6 +50,8 @@ export interface OperativeSnapshot {
   operativeId: OperativeId;
   bodyBuild: BodyBuildId;
   poseId: PoseId;
+  weaponId: WeaponId;
+  weaponFinish: FinishId;
   zone: ZoneId;
   x: number;
   y: number;
@@ -63,8 +69,8 @@ function shortestAngleDiff(from: number, to: number): number {
 }
 
 /**
- * Game entity bridging procedural character rigs (`src/character/`)
- * with the Mirage Sector map coordinate system and floor physics (`src/engine/physics.ts`).
+ * Game entity bridging procedural character rigs (`src/character/`),
+ * procedural Armory weapons (`src/weapons/`), and Mirage Sector floor physics (`src/engine/physics.ts`).
  */
 export class OperativeActor {
   public readonly id: string;
@@ -74,26 +80,38 @@ export class OperativeActor {
   public readonly bodyBuild: BodyBuildId;
   public readonly rig: OperativeRig;
   public poseId: PoseId;
+  public weaponId: WeaponId;
+  public weaponFinish: FinishId;
   public readonly position: THREE.Vector3;
   public yaw: number;
   public health = 100;
   public alive = true;
 
   private readonly pool: CharacterAssetPool;
+  private readonly weaponPool?: WeaponAssetPool;
+  private equippedWeapon: EquippedWeapon | null = null;
   private readonly ikState: RigIKFrameState;
   private readonly phaseOffset: number;
   private readonly patrolWaypoints: PatrolWaypoint[];
   private readonly patrolSpeed: number;
   private patrolIndex = 0;
+  private lastElapsed = 0;
 
-  constructor(pool: CharacterAssetPool, config: OperativeSpawnConfig) {
+  constructor(
+    pool: CharacterAssetPool,
+    config: OperativeSpawnConfig,
+    weaponPool?: WeaponAssetPool
+  ) {
     this.pool = pool;
+    this.weaponPool = weaponPool;
     this.id = config.id;
     this.callsign = config.callsign;
     this.team = config.team;
     this.operativeId = config.operativeId;
     this.bodyBuild = config.bodyBuild ?? 'standard';
     this.poseId = config.poseId ?? 'aim';
+    this.weaponId = config.weaponId ?? (this.operativeId === 'sas' ? 'm4' : 'ak47');
+    this.weaponFinish = config.weaponFinish ?? 'standard';
     this.phaseOffset = config.phaseOffset ?? 0;
     this.patrolWaypoints = config.patrolWaypoints ? [...config.patrolWaypoints] : [];
     this.patrolSpeed = config.patrolSpeed ?? 1.85;
@@ -112,12 +130,46 @@ export class OperativeActor {
     this.rig.root.userData.team = this.team;
     this.ikState = createEmptyRigIKFrameState();
 
-    // Apply initial grounded pose immediately so frame 0 is posed accurately
-    this.syncTransformAndPose(0);
+    if (config.weaponId && this.weaponPool) {
+      this.setWeapon(config.weaponId, this.weaponFinish);
+    } else {
+      this.syncTransformAndPose(0);
+    }
   }
 
   public setPose(poseId: PoseId): void {
     this.poseId = poseId;
+  }
+
+  public setWeapon(weaponId: WeaponId, finish: FinishId = this.weaponFinish): boolean {
+    if (!this.weaponPool) return false;
+
+    const prevChild = this.rig.weaponAnchor.children[0];
+    if (prevChild) {
+      this.rig.weaponAnchor.remove(prevChild);
+      this.weaponPool.disposeWeaponGeometries(prevChild);
+      // Also detach any stale explodable reference to replaced rifle
+      const idx = this.rig.explodables.findIndex((e) => e.group === prevChild);
+      if (idx !== -1) {
+        this.rig.explodables.splice(idx, 1);
+      }
+    }
+
+    const nextEquipped = this.weaponPool.createEquippedWeapon(weaponId, finish, {
+      castShadow: true,
+      receiveShadow: true,
+    });
+    this.equippedWeapon = nextEquipped;
+    this.weaponId = weaponId;
+    this.weaponFinish = finish;
+    this.rig.weaponAnchor.add(nextEquipped.root);
+    this.rig.weaponAnchors = nextEquipped.anchors;
+    this.syncTransformAndPose(this.lastElapsed);
+    return true;
+  }
+
+  public triggerWeaponFire(): void {
+    this.equippedWeapon?.triggerFire();
   }
 
   public lookAt(targetX: number, targetZ: number): void {
@@ -126,6 +178,9 @@ export class OperativeActor {
 
   public update(dt: number, elapsed: number): void {
     if (!this.alive) return;
+    this.lastElapsed = elapsed;
+
+    this.equippedWeapon?.update(dt);
 
     if (this.patrolWaypoints.length >= 2 && (this.poseId === 'walk' || this.poseId === 'run')) {
       const target = this.patrolWaypoints[this.patrolIndex];
@@ -186,6 +241,8 @@ export class OperativeActor {
       operativeId: this.operativeId,
       bodyBuild: this.bodyBuild,
       poseId: this.poseId,
+      weaponId: this.weaponId,
+      weaponFinish: this.weaponFinish,
       zone: getZoneAt(this.position.x, this.position.y, this.position.z),
       x: this.position.x,
       y: this.position.y,
@@ -198,6 +255,10 @@ export class OperativeActor {
 
   public dispose(): void {
     this.rig.root.parent?.remove(this.rig.root);
+    if (this.equippedWeapon && this.weaponPool) {
+      this.weaponPool.disposeWeaponGeometries(this.equippedWeapon.root);
+      this.equippedWeapon = null;
+    }
     this.pool.disposeRigGeometries(this.rig);
   }
 }

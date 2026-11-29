@@ -6,11 +6,7 @@ export type PistolWeaponId = 'glock17' | 'deagle' | 'usp' | 'r8' | 'tec9' | 'p25
 export type SniperWeaponId = 'm82a1' | 'ssg08' | 'ssg3000' | 'm40a5';
 export type WeaponId = AkWeaponId | UsWeaponId | PistolWeaponId | SniperWeaponId;
 
-export type ViewSelection = WeaponId | 'all';
-
 export type FinishId = 'standard' | 'coyote' | 'carbon' | 'olive' | 'arctic';
-
-export type CameraPresetId = 'hero' | 'profile' | 'firstPerson' | 'topRail' | 'receiver';
 
 export interface WeaponSpec {
   id: WeaponId;
@@ -48,6 +44,8 @@ export const ALL_WEAPON_IDS: WeaponId[] = [
   ...SERIES_WEAPONS.pistols,
   ...SERIES_WEAPONS.snipers,
 ];
+
+export const WEAPON_ORDER = ALL_WEAPON_IDS;
 
 export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
   // AK Series
@@ -128,35 +126,35 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
     series: 'us',
     code: 'M1 Garand',
     title: 'M1 Garand',
-    subtitle: 'Самозарядная винтовка с пачечным заряжанием',
+    subtitle: 'Полуавтоматическая винтовка Второй мировой',
     caliber: '.30-06 Springfield',
-    lengthMm: 1100,
+    lengthMm: 1103,
     barrelMm: 610,
     weightKg: '4.3 кг',
     fireRateRpm: 45,
     magCapacity: 8,
-    keyDistinction: 'Цельная деревянная ложа, открытая ствольная коробка с пачкой на 8 патронов и длинный газоотвод',
+    keyDistinction: 'Цельная ложа из ореха, внутренний магазин под пачку на 8 патронов, газовый цилиндр под стволом',
   },
   m14: {
     id: 'm14',
     series: 'us',
     code: 'M14',
-    title: 'M14 Battle Rifle',
-    subtitle: 'Автоматическая винтовка 7.62 NATO',
+    title: 'Springfield M14',
+    subtitle: 'Автоматическая боевая винтовка NATO',
     caliber: '7.62×51 мм NATO',
     lengthMm: 1126,
     barrelMm: 559,
     weightKg: '4.1 кг',
     fireRateRpm: 725,
     magCapacity: 20,
-    keyDistinction: 'Отъёмный прямой магазин на 20 патронов, вентилируемая накладка ствола и щелевой пламегаситель',
+    keyDistinction: 'Коробчатый магазин на 20 патронов, щелевой пламегаситель, вентилируемая накладка и переводчик огня',
   },
   m16: {
     id: 'm16',
     series: 'us',
     code: 'M16',
     title: 'M16A2 / A4 Rifle',
-    subtitle: 'Полноразмерная армейская винтовка AR-15',
+    subtitle: 'Стандартная штурмовая винтовка AR-15',
     caliber: '5.56×45 мм NATO',
     lengthMm: 1000,
     barrelMm: 508,
@@ -346,8 +344,6 @@ export const WEAPON_SPECS: Record<WeaponId, WeaponSpec> = {
   },
 };
 
-export const WEAPON_ORDER = ALL_WEAPON_IDS;
-
 export interface FinishOption {
   id: FinishId;
   label: string;
@@ -363,20 +359,29 @@ export const FINISH_OPTIONS: FinishOption[] = [
   { id: 'arctic', label: 'Арктика', swatchPrimary: '#cfd5dc', swatchSecondary: '#2c333b' },
 ];
 
-export interface CameraPreset {
-  id: CameraPresetId;
-  label: string;
-}
-
-export const CAMERA_PRESETS: CameraPreset[] = [
-  { id: 'hero', label: '3/4 Вид' },
-  { id: 'profile', label: 'Профиль' },
-  { id: 'firstPerson', label: 'От 1-го лица' },
-  { id: 'topRail', label: 'Планка / Верх' },
-  { id: 'receiver', label: 'Затвор / Узел' },
-];
-
 export interface ModelMetrics {
   triangles: number;
   parts: number;
 }
+
+export function isPistolId(id: WeaponId): id is PistolWeaponId {
+  return (
+    id === 'glock17' ||
+    id === 'deagle' ||
+    id === 'usp' ||
+    id === 'r8' ||
+    id === 'tec9' ||
+    id === 'p250'
+  );
+}
+
+export function isSniperId(id: WeaponId): id is SniperWeaponId {
+  return id === 'm82a1' || id === 'ssg08' || id === 'ssg3000' || id === 'm40a5';
+}
+
+export function isBoltSniperId(id: WeaponId): boolean {
+  return id === 'ssg08' || id === 'ssg3000' || id === 'm40a5';
+}
+
+/** Standard FPS loadout slots for quick 1–4 weapon switching in Mirage Sector */
+export const DEFAULT_FPS_LOADOUT: WeaponId[] = ['m4', 'ak47', 'usp', 'ssg08'];

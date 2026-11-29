@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { UsWeaponId } from '../types/weapons';
+import { UsWeaponId } from './weaponSpec';
 import { BuiltWeapon, countModelMetrics } from './buildWeapons';
 import { WeaponMaterialSet } from './materials';
 import {

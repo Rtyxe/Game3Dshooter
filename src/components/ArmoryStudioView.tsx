@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArmoryHUD } from './components/ArmoryHUD';
-import { ArmoryViewport, ArmoryViewportHandle } from './three/ArmoryViewport';
-import { armoryAudio } from './three/audio';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CameraPresetId, ViewSelection } from '../showroom/armoryStudioSpec';
+import { armoryAudio } from '../weapons/audio';
 import {
-  CameraPresetId,
   FinishId,
   ModelMetrics,
   SERIES_WEAPONS,
-  ViewSelection,
   WeaponSeriesId,
-} from './types/weapons';
+} from '../weapons/weaponSpec';
+import { ArmoryHUD } from './ArmoryHUD';
+import { ArmoryViewport, ArmoryViewportHandle } from './ArmoryViewport';
 
-export default function App() {
+export interface ArmoryStudioViewProps {
+  onBackToMap?: () => void;
+}
+
+export const ArmoryStudioView: React.FC<ArmoryStudioViewProps> = ({ onBackToMap }) => {
   const viewportRef = useRef<ArmoryViewportHandle | null>(null);
-
-  const [series, setSeries] = useState<WeaponSeriesId>('snipers');
-  const [selection, setSelection] = useState<ViewSelection>('m82a1');
+  const [series, setSeries] = useState<WeaponSeriesId>('ak');
+  const [selection, setSelection] = useState<ViewSelection>('ak47');
   const [finish, setFinish] = useState<FinishId>('standard');
   const [explode, setExplode] = useState(0);
   const [wireframe, setWireframe] = useState(false);
@@ -85,14 +87,16 @@ export default function App() {
         handleTriggerFire();
       } else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') {
         setDockCollapsed((c) => !c);
+      } else if (e.key === 'Escape' && onBackToMap) {
+        onBackToMap();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [series, handleSelectWeapon, handleTriggerFire]);
+  }, [series, handleSelectWeapon, handleTriggerFire, onBackToMap]);
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-[#0d1015]">
+    <main className="relative h-screen w-screen overflow-hidden bg-[#0d1015]">
       <ArmoryViewport
         ref={viewportRef}
         series={series}
@@ -105,7 +109,6 @@ export default function App() {
         cameraPresetNonce={cameraPresetNonce}
         onMetricsChange={setMetrics}
       />
-
       <ArmoryHUD
         series={series}
         onSelectSeries={handleSelectSeries}
@@ -128,7 +131,8 @@ export default function App() {
         dockCollapsed={dockCollapsed}
         onToggleDock={() => setDockCollapsed((c) => !c)}
         metrics={metrics}
+        onBackToMap={onBackToMap}
       />
     </main>
   );
-}
+};

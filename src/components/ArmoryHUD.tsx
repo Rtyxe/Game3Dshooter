@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronUp,
   Crosshair,
@@ -11,15 +12,17 @@ import {
 import {
   CAMERA_PRESETS,
   CameraPresetId,
+  ViewSelection,
+} from '../showroom/armoryStudioSpec';
+import {
   FINISH_OPTIONS,
   FinishId,
   ModelMetrics,
   SERIES_ORDER,
   SERIES_WEAPONS,
-  ViewSelection,
   WEAPON_SPECS,
   WeaponSeriesId,
-} from '../types/weapons';
+} from '../weapons/weaponSpec';
 
 interface ArmoryHUDProps {
   series: WeaponSeriesId;
@@ -43,6 +46,7 @@ interface ArmoryHUDProps {
   dockCollapsed: boolean;
   onToggleDock: () => void;
   metrics: ModelMetrics;
+  onBackToMap?: () => void;
 }
 
 export function ArmoryHUD({
@@ -67,15 +71,27 @@ export function ArmoryHUD({
   dockCollapsed,
   onToggleDock,
   metrics,
+  onBackToMap,
 }: ArmoryHUDProps) {
   const activeSpec = selection === 'all' ? null : WEAPON_SPECS[selection];
   const visibleWeaponIds = SERIES_WEAPONS[series];
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4 sm:p-5">
-      {/* Top Bar: Brand + Series Switch + Weapon Selector + Actions */}
+      {/* Top Bar: Back + Brand + Series Switch + Weapon Selector + Actions */}
       <header className="pointer-events-auto flex flex-wrap items-center justify-between gap-3 sm:gap-5">
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
+          {onBackToMap && (
+            <button
+              type="button"
+              onClick={onBackToMap}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#141820]/95 border border-white/15 text-[#f1f4f8] hover:border-[#e59a38]/60 hover:text-[#ffd28e] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Вернуться на карту Mirage Sector (Esc)"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Map Arena</span>
+            </button>
+          )}
           <h1 className="font-display text-base sm:text-lg font-bold tracking-wide text-[#f1f4f8] whitespace-nowrap shrink-0">
             Арсенал · 3D
           </h1>
@@ -153,7 +169,6 @@ export function ArmoryHUD({
             <Crosshair className="w-3.5 h-3.5 text-[#e59a38]" />
             <span>Выстрел</span>
           </button>
-
           <button
             type="button"
             onClick={onExportGlb}
@@ -175,27 +190,25 @@ export function ArmoryHUD({
             transform: dockCollapsed ? 'translateY(calc(100% - 28px))' : 'translateY(0)',
           }}
         >
-          {/* Collapse / Expand Handle */}
           <button
             type="button"
             onClick={onToggleDock}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1 text-[11px] font-medium text-[#b5becb] hover:text-white bg-[#141820]/95 border border-b-0 border-white/10 rounded-t-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#e59a38]"
-            title="Скрыть или показать панель управления (H)"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-t-lg bg-[#13171f]/95 border border-b-0 border-white/10 text-[11px] font-medium text-[#9aa5b5] hover:text-white transition-colors cursor-pointer"
+            title="Свернуть или развернуть панель (H)"
           >
             {dockCollapsed ? (
               <>
                 <ChevronUp className="w-3.5 h-3.5" />
-                <span>Показать панель</span>
+                <span>Развернуть панель</span>
               </>
             ) : (
               <>
                 <ChevronDown className="w-3.5 h-3.5" />
-                <span>Скрыть панель</span>
+                <span>Свернуть</span>
               </>
             )}
           </button>
 
-          {/* Main Dock Body (no backdrop-filter over WebGL) */}
           <div className="w-full rounded-xl bg-[#13171f]/95 border border-white/10 px-4 py-3 space-y-2.5 shadow-2xl">
             {/* Row 1: Camera Presets + Utility Toggles */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/8">
@@ -233,7 +246,6 @@ export function ArmoryHUD({
                   <Grid className="w-3.5 h-3.5" />
                   <span>Сетка</span>
                 </button>
-
                 <button
                   type="button"
                   onClick={onToggleAutoRotate}
@@ -247,7 +259,6 @@ export function ArmoryHUD({
                   <RotateCw className="w-3.5 h-3.5" />
                   <span>Вращение</span>
                 </button>
-
                 <button
                   type="button"
                   onClick={onToggleMuted}
@@ -310,7 +321,7 @@ export function ArmoryHUD({
               </div>
             </div>
 
-            {/* Row 3: Unboxed Inline Technical Specs & Asset Summary */}
+            {/* Row 3: Inline Technical Specs & Asset Summary */}
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-1 text-xs text-[#9aa5b5]">
               {activeSpec ? (
                 <>
@@ -344,9 +355,7 @@ export function ArmoryHUD({
                       Сравнение серии в едином игровом стиле
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>
-                      {visibleWeaponIds.map((id) => WEAPON_SPECS[id].code).join(', ')}
-                    </span>
+                    <span>{visibleWeaponIds.map((id) => WEAPON_SPECS[id].code).join(', ')}</span>
                   </div>
                   <div className="flex items-center gap-2 font-mono-num text-[#b5becb] shrink-0">
                     <span>{metrics.triangles.toLocaleString('ru-RU')} трис всего</span>

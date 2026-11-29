@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FinishId } from '../types/weapons';
+import { FinishId } from './weaponSpec';
 import { ProceduralTexturePack } from './textures';
 
 export interface WeaponMaterialSet {

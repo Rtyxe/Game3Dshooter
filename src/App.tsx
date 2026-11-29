@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArmoryStudioView } from './components/ArmoryStudioView';
 import { CharacterStudioView } from './components/CharacterStudioView';
 import { DevEditorModal } from './components/DevEditorModal';
 import { Minimap } from './components/Minimap';
@@ -9,17 +10,27 @@ import {
   EngineProfilerStats,
   MapEngineHandle,
   OperativeSnapshot,
+  PlayerWeaponHudSnapshot,
   RenderDebugReport,
 } from './engine/main';
 import { PlayerHudSnapshot } from './engine/player';
 import { ZONES, ZoneId } from './map/layout';
 import { QualityLevel } from './map/mapBridge';
+import {
+  ALL_WEAPON_IDS,
+  DEFAULT_FPS_LOADOUT,
+  FINISH_OPTIONS,
+  FinishId,
+  WEAPON_SPECS,
+  WeaponId,
+} from './weapons/weaponSpec';
 
-type WorkspaceMode = 'arena' | 'studio';
+type WorkspaceMode = 'arena' | 'studio' | 'armory';
 type GamePhase = 'loading' | 'title' | 'playing' | 'paused';
 
 const QUICK_ZONES: ZoneId[] = ['T SPAWN', 'MID', 'A SITE', 'B SITE', 'CT SPAWN', 'SEWERS'];
 const QUALITY_LEVELS: QualityLevel[] = ['low', 'medium', 'high', 'ultra'];
+const OPERATIVE_WEAPON_CYCLE: WeaponId[] = ['m4', 'ak47', 'ak15', 'akr', 'ssg08', 'usp', 'deagle', 'm16'];
 
 const INITIAL_HUD: PlayerHudSnapshot = {
   zone: 'T SPAWN',
@@ -41,7 +52,26 @@ const INITIAL_STATS: EngineProfilerStats = {
   lod2: 0,
 };
 
-function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
+const INITIAL_PLAYER_WEAPON: PlayerWeaponHudSnapshot = {
+  weaponId: DEFAULT_FPS_LOADOUT[0],
+  code: WEAPON_SPECS[DEFAULT_FPS_LOADOUT[0]].code,
+  title: WEAPON_SPECS[DEFAULT_FPS_LOADOUT[0]].title,
+  caliber: WEAPON_SPECS[DEFAULT_FPS_LOADOUT[0]].caliber,
+  ammo: WEAPON_SPECS[DEFAULT_FPS_LOADOUT[0]].magCapacity,
+  magCapacity: WEAPON_SPECS[DEFAULT_FPS_LOADOUT[0]].magCapacity,
+  reloading: false,
+  finish: 'standard',
+  slotIndex: 0,
+  loadout: [...DEFAULT_FPS_LOADOUT],
+};
+
+function MapArenaView({
+  onOpenStudio,
+  onOpenArmory,
+}: {
+  onOpenStudio: () => void;
+  onOpenArmory: () => void;
+}) {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<MapEngineHandle | null>(null);
 
@@ -51,6 +81,7 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
   const [hud, setHud] = useState<PlayerHudSnapshot>(INITIAL_HUD);
   const [stats, setStats] = useState<EngineProfilerStats>(INITIAL_STATS);
   const [operatives, setOperatives] = useState<OperativeSnapshot[]>([]);
+  const [playerWeapon, setPlayerWeapon] = useState<PlayerWeaponHudSnapshot>(INITIAL_PLAYER_WEAPON);
   const [mapOpen, setMapOpen] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -230,11 +261,12 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
         setLoadProgress(progress);
         setLoadLabel(label);
       },
-      onHudUpdate: (snapshot, nextStats, nextOperatives) => {
+      onHudUpdate: (snapshot, nextStats, nextOperatives, nextPlayerWeapon) => {
         if (cancelled) return;
         setHud(snapshot);
         setStats(nextStats);
         setOperatives(nextOperatives);
+        setPlayerWeapon(nextPlayerWeapon);
       },
       onReady: () => {
         if (cancelled) return;
@@ -255,6 +287,7 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
       setSsaoEnabled(initialQ === 'ultra');
       setBuildings(engine.getBuildingsList());
       setOperatives(engine.getOperatives());
+      setPlayerWeapon(engine.getPlayerWeapon());
       setDebugReport(engine.getRenderDebugReport());
       setDevItems(engine.getDevObjects());
       setDevPersist(engine.getDevPersist());
@@ -275,7 +308,9 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const isInputFocused =
-        e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement;
 
       if (phaseRef.current === 'title') {
         if (e.code === 'Enter' || e.code === 'Space') {
@@ -340,6 +375,25 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
       } else if (e.code === 'KeyZ' && phaseRef.current === 'playing') {
         e.preventDefault();
         handleToggleLoupe();
+      } else if (
+        phaseRef.current === 'playing' &&
+        !devEditorOpenRef.current &&
+        !mapOpenRef.current &&
+        (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4')
+      ) {
+        const slotIdx = Number(e.code.slice(5)) - 1;
+        if (engineRef.current?.switchPlayerWeaponSlot(slotIdx)) {
+          setPlayerWeapon(engineRef.current.getPlayerWeapon());
+        }
+      } else if (
+        e.code === 'KeyR' &&
+        phaseRef.current === 'playing' &&
+        !devEditorOpenRef.current &&
+        !mapOpenRef.current
+      ) {
+        if (engineRef.current?.triggerPlayerReload()) {
+          setPlayerWeapon(engineRef.current.getPlayerWeapon());
+        }
       }
     };
 
@@ -468,6 +522,13 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
               >
                 OPERATIVE STUDIO
               </button>
+              <button
+                type="button"
+                onClick={onOpenArmory}
+                className="rounded-sm border border-[#E59A38]/60 bg-[#251E15]/95 px-4 py-3 text-xs font-semibold tracking-wider text-[#FFD28E] transition-colors hover:bg-[#352A1D] whitespace-nowrap shrink-0"
+              >
+                WEAPONS ARMORY
+              </button>
               <a
                 href="/detail-showroom.html"
                 className="rounded-sm border border-[#D4B483]/40 bg-[#1B1813]/90 px-4 py-3 text-xs font-semibold tracking-wider text-[#D4B483] transition-colors hover:bg-[#2B251D] whitespace-nowrap shrink-0"
@@ -484,7 +545,7 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
           </div>
 
           <div className="text-xs tracking-wider text-[#F2E5CE]/85">
-            WASD Move · Shift Sprint · Ctrl Crouch · Space Jump · F Free Cam · Z Лупа 2.5× · I Inspector · F3 Render Debug · M Map · P Pause
+            WASD Move · LMB Fire · R Reload · 1-4 Weapons · Shift Sprint · Ctrl Crouch · F Free Cam · Z Лупа 2.5× · I Inspector · M Map · P Pause
           </div>
         </div>
       )}
@@ -627,17 +688,24 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-2">
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={onOpenStudio}
-                  className="flex-1 rounded border border-[#E08B36]/45 bg-[#2A2218] py-1.5 text-center font-semibold text-[#F2DDB0] hover:bg-[#3A2E20]"
+                  className="rounded border border-[#E08B36]/45 bg-[#2A2218] py-1.5 text-center font-semibold text-[#F2DDB0] hover:bg-[#3A2E20]"
                 >
                   Operative Studio →
                 </button>
+                <button
+                  type="button"
+                  onClick={onOpenArmory}
+                  className="rounded border border-[#E59A38]/45 bg-[#2A2218] py-1.5 text-center font-semibold text-[#FFD28E] hover:bg-[#3A2E20]"
+                >
+                  Weapons Armory →
+                </button>
                 <a
                   href="/detail-showroom.html"
-                  className="flex-1 rounded border border-[#D4B483]/35 bg-[#241F18] py-1.5 text-center font-semibold text-[#F2E5CE] hover:bg-[#332B21]"
+                  className="rounded border border-[#D4B483]/35 bg-[#241F18] py-1.5 text-center font-semibold text-[#F2E5CE] hover:bg-[#332B21]"
                 >
                   Detail Showroom →
                 </a>
@@ -650,19 +718,94 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
                   }}
                   className="rounded border border-[#D4B483]/35 bg-[#241F18] px-2.5 py-1.5 font-semibold"
                 >
-                  {audioMuted ? '🔇' : '🔊'}
+                  Audio {audioMuted ? '🔇' : '🔊'}
                 </button>
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between text-[10px] font-bold tracking-wider text-[#C9A56B]">
+                  <span>PLAYER WEAPON</span>
+                  <span className="font-mono text-[#F2DDB0]">{playerWeapon.caliber}</span>
+                </div>
+                <select
+                  value={playerWeapon.weaponId}
+                  onChange={(e) => {
+                    const nextId = e.target.value as WeaponId;
+                    engineRef.current?.equipPlayerWeapon(nextId);
+                    if (engineRef.current) {
+                      setPlayerWeapon(engineRef.current.getPlayerWeapon());
+                    }
+                  }}
+                  className="w-full rounded border border-[#D4B483]/30 bg-[#211D17] px-2 py-1.5 text-xs font-semibold text-[#F2E5CE] outline-none"
+                >
+                  {ALL_WEAPON_IDS.map((wId) => (
+                    <option key={wId} value={wId}>
+                      {WEAPON_SPECS[wId].code} · {WEAPON_SPECS[wId].caliber}
+                    </option>
+                  ))}
+                </select>
+                <div className="mt-1.5 flex items-center justify-between gap-1">
+                  <div className="flex items-center gap-1">
+                    {FINISH_OPTIONS.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        title={f.label}
+                        onClick={() => {
+                          engineRef.current?.setPlayerWeaponFinish(f.id as FinishId);
+                          if (engineRef.current) {
+                            setPlayerWeapon(engineRef.current.getPlayerWeapon());
+                          }
+                        }}
+                        className={`h-4 w-4 rounded-xs border transition-transform ${
+                          playerWeapon.finish === f.id
+                            ? 'scale-110 border-[#E59A38]'
+                            : 'border-white/25 opacity-75 hover:opacity-100'
+                        }`}
+                        style={{
+                          background: `linear-gradient(135deg, ${f.swatchPrimary} 55%, ${f.swatchSecondary} 55%)`,
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        engineRef.current?.triggerPlayerFire();
+                        if (engineRef.current) {
+                          setPlayerWeapon(engineRef.current.getPlayerWeapon());
+                        }
+                      }}
+                      className="rounded bg-[#D9482B] px-2 py-0.5 text-[10px] font-bold text-white hover:bg-[#E5583B]"
+                    >
+                      FIRE
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        engineRef.current?.triggerPlayerReload();
+                        if (engineRef.current) {
+                          setPlayerWeapon(engineRef.current.getPlayerWeapon());
+                        }
+                      }}
+                      className="rounded bg-[#382F23] px-2 py-0.5 text-[10px] font-bold text-[#F2DDB0] hover:bg-[#4A3D2D]"
+                    >
+                      RELOAD
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <div>
                 <div className="mb-1 text-[10px] font-bold tracking-wider text-[#C9A56B]">
                   DEPLOYED OPERATIVES ({operatives.length})
                 </div>
-                <div className="max-h-28 space-y-1 overflow-y-auto pr-1">
+                <div className="max-h-32 space-y-1 overflow-y-auto pr-1">
                   {operatives.map((op) => (
                     <div
                       key={op.id}
-                      className="flex items-center justify-between rounded bg-[#211D17] px-2 py-1 text-[11px]"
+                      className="flex items-center justify-between gap-1 rounded bg-[#211D17] px-2 py-1 text-[11px]"
                     >
                       <span className="truncate font-mono">
                         <span className={op.team === 'ct' ? 'text-[#58A6D8]' : 'text-[#E08B36]'}>
@@ -670,18 +813,36 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
                         </span>{' '}
                         · {op.zone}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const cycle = ['aim', 'idle', 'walk', 'crouch', 'reload'] as const;
-                          const idx = cycle.indexOf(op.poseId as (typeof cycle)[number]);
-                          const nextPose = cycle[(idx + 1) % cycle.length];
-                          engineRef.current?.setOperativePose(op.id, nextPose);
-                        }}
-                        className="ml-1 rounded bg-[#382F23] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#F2DDB0] hover:bg-[#D9482B] hover:text-white"
-                      >
-                        {op.poseId}
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          title="Cycle operative weapon"
+                          onClick={() => {
+                            const idx = OPERATIVE_WEAPON_CYCLE.indexOf(op.weaponId);
+                            const nextWeapon =
+                              OPERATIVE_WEAPON_CYCLE[(idx + 1) % OPERATIVE_WEAPON_CYCLE.length];
+                            engineRef.current?.setOperativeWeapon(op.id, nextWeapon);
+                            if (engineRef.current) {
+                              setOperatives(engineRef.current.getOperatives());
+                            }
+                          }}
+                          className="rounded bg-[#2C251C] px-1.5 py-0.5 text-[10px] font-semibold text-[#D4B483] hover:bg-[#42372A] hover:text-white"
+                        >
+                          {WEAPON_SPECS[op.weaponId]?.code ?? op.weaponId}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const cycle = ['aim', 'idle', 'walk', 'crouch', 'reload'] as const;
+                            const idx = cycle.indexOf(op.poseId as (typeof cycle)[number]);
+                            const nextPose = cycle[(idx + 1) % cycle.length];
+                            engineRef.current?.setOperativePose(op.id, nextPose);
+                          }}
+                          className="rounded bg-[#382F23] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#F2DDB0] hover:bg-[#D9482B] hover:text-white"
+                        >
+                          {op.poseId}
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -861,6 +1022,56 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
               </div>
             )}
           </div>
+
+          {/* Bottom-Right Active FPS Weapon & Ammo HUD */}
+          {!mapOpen && hud.mode === 'fps' && (
+            <div className="pointer-events-auto fixed right-4 bottom-4 flex flex-col items-end gap-1.5">
+              <div className="flex items-center gap-3 rounded border border-[#D4B483]/35 bg-[#161411]/92 px-3.5 py-2 shadow-xl">
+                <div className="text-right">
+                  <div className="text-[10px] font-semibold tracking-widest text-[#C9A56B]">
+                    {playerWeapon.caliber}
+                  </div>
+                  <div className="text-sm font-extrabold tracking-wider text-[#F4E9D4]">
+                    {playerWeapon.code}
+                  </div>
+                </div>
+                <div className="h-7 w-px bg-[#D4B483]/20" />
+                <div className="min-w-[64px] text-right font-mono tabular-nums">
+                  {playerWeapon.reloading ? (
+                    <span className="text-xs font-bold tracking-wider text-[#E59A38]">RELOAD...</span>
+                  ) : (
+                    <>
+                      <span className="text-xl font-bold text-[#F4E9D4]">{playerWeapon.ammo}</span>
+                      <span className="text-xs text-[#C9A56B]"> / {playerWeapon.magCapacity}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                {playerWeapon.loadout.map((wId, idx) => {
+                  const active = playerWeapon.slotIndex === idx;
+                  return (
+                    <button
+                      key={`${wId}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        if (engineRef.current?.switchPlayerWeaponSlot(idx)) {
+                          setPlayerWeapon(engineRef.current.getPlayerWeapon());
+                        }
+                      }}
+                      className={`rounded-xs border px-2 py-0.5 text-[10px] font-semibold transition-colors ${
+                        active
+                          ? 'border-[#E59A38] bg-[#E59A38] text-[#14110D]'
+                          : 'border-[#D4B483]/25 bg-[#161411]/90 text-[#E6D5B8] hover:bg-[#28231D]'
+                      }`}
+                    >
+                      [{idx + 1}] {WEAPON_SPECS[wId].code}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Render Debug Panel [F3] */}
           {debugPanelOpen && (
@@ -1096,6 +1307,13 @@ function MapArenaView({ onOpenStudio }: { onOpenStudio: () => void }) {
               >
                 OPEN OPERATIVE STUDIO
               </button>
+              <button
+                type="button"
+                onClick={onOpenArmory}
+                className="rounded-sm border border-[#E59A38]/45 bg-[#2A2218] px-4 py-2 text-sm font-semibold text-[#FFD28E] hover:bg-[#3A2E20]"
+              >
+                OPEN WEAPONS ARMORY
+              </button>
               <a
                 href="/detail-showroom.html"
                 className="rounded-sm border border-[#D4B483]/35 bg-[#231E18] px-4 py-2 text-center text-sm font-semibold text-[#D4B483] hover:bg-[#312A21]"
@@ -1204,6 +1422,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const mode = new URLSearchParams(window.location.search).get('mode');
       if (mode === 'studio') return 'studio';
+      if (mode === 'armory') return 'armory';
     }
     return 'arena';
   });
@@ -1212,5 +1431,14 @@ export default function App() {
     return <CharacterStudioView onBackToMap={() => setWorkspace('arena')} />;
   }
 
-  return <MapArenaView onOpenStudio={() => setWorkspace('studio')} />;
+  if (workspace === 'armory') {
+    return <ArmoryStudioView onBackToMap={() => setWorkspace('arena')} />;
+  }
+
+  return (
+    <MapArenaView
+      onOpenStudio={() => setWorkspace('studio')}
+      onOpenArmory={() => setWorkspace('armory')}
+    />
+  );
 }

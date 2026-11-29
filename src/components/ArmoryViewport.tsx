@@ -10,22 +10,29 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { detectSoftwareWebGL } from '../core/renderer.js';
 import {
   CameraPresetId,
+  ViewSelection,
+  getArmoryCameraGoal,
+} from '../showroom/armoryStudioSpec';
+import { armoryAudio } from '../weapons/audio';
+import { BuiltWeapon, buildWeaponModel } from '../weapons/buildWeapons';
+import { WeaponMaterialSet, createWeaponMaterialSet } from '../weapons/materials';
+import { createProceduralTextures } from '../weapons/textures';
+import { createBeveledBox } from '../weapons/weaponGeometry';
+import {
   FinishId,
   ModelMetrics,
   SERIES_ORDER,
   SERIES_WEAPONS,
-  ViewSelection,
   WEAPON_ORDER,
   WeaponId,
   WeaponSeriesId,
-} from '../types/weapons';
-import { armoryAudio } from './audio';
-import { buildWeaponModel, BuiltWeapon } from './buildWeapons';
-import { createWeaponMaterialSet, WeaponMaterialSet } from './materials';
-import { createProceduralTextures } from './textures';
-import { createBeveledBox } from './weaponGeometry';
+  isBoltSniperId,
+  isPistolId,
+  isSniperId,
+} from '../weapons/weaponSpec';
 
 export interface ArmoryViewportHandle {
   triggerFire: () => void;
@@ -45,127 +52,8 @@ interface ArmoryViewportProps {
   onMetricsChange: (metrics: ModelMetrics) => void;
 }
 
-// Pre-allocated scratch vectors (zero GC in animation loop)
 const _camGoalPos = new THREE.Vector3();
 const _camGoalTarget = new THREE.Vector3();
-
-function detectSoftwareWebGL(): boolean {
-  const gl = document.createElement('canvas').getContext('webgl2');
-  if (!gl) return true;
-  const ext = gl.getExtension('WEBGL_debug_renderer_info');
-  const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-  const gpu = String(gl.getParameter(param));
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
-  return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-}
-
-function isPistolId(id: WeaponId): boolean {
-  return (
-    id === 'glock17' ||
-    id === 'deagle' ||
-    id === 'usp' ||
-    id === 'r8' ||
-    id === 'tec9' ||
-    id === 'p250'
-  );
-}
-
-function isSniperId(id: WeaponId): boolean {
-  return id === 'm82a1' || id === 'ssg08' || id === 'ssg3000' || id === 'm40a5';
-}
-
-function isBoltSniperId(id: WeaponId): boolean {
-  return id === 'ssg08' || id === 'ssg3000' || id === 'm40a5';
-}
-
-function getCameraGoal(
-  selection: ViewSelection,
-  series: WeaponSeriesId,
-  preset: CameraPresetId,
-  posOut: THREE.Vector3,
-  targetOut: THREE.Vector3
-) {
-  if (selection === 'all') {
-    const rackScale = series === 'pistols' ? 0.68 : series === 'snipers' ? 1.28 : 1.0;
-    switch (preset) {
-      case 'profile':
-        posOut.set(0, 0.45 * rackScale, 11.2 * rackScale);
-        targetOut.set(0, 0.0, 0);
-        break;
-      case 'topRail':
-        posOut.set(0, 10.5 * rackScale, 1.2 * rackScale);
-        targetOut.set(0, 0, 0);
-        break;
-      case 'firstPerson':
-        posOut.set(-6.5 * rackScale, 1.4 * rackScale, 4.8 * rackScale);
-        targetOut.set(1.5 * rackScale, 0.1, 0);
-        break;
-      case 'receiver':
-        posOut.set(1.2 * rackScale, 1.6 * rackScale, 6.2 * rackScale);
-        targetOut.set(0, 0.1, 0);
-        break;
-      case 'hero':
-      default:
-        posOut.set(5.4 * rackScale, 3.2 * rackScale, 8.6 * rackScale);
-        targetOut.set(0, -0.1, 0);
-        break;
-    }
-    return;
-  }
-
-  const pistol = isPistolId(selection);
-  const sniper = isSniperId(selection);
-  const isCompact = selection === 'akr';
-  const isLong = selection === 'm1garand' || selection === 'm14';
-  const zoomScale = pistol
-    ? 0.46
-    : selection === 'm82a1'
-      ? 1.38
-      : sniper
-        ? 1.18
-        : isCompact
-          ? 0.85
-          : isLong
-            ? 1.12
-            : 1.0;
-
-  switch (preset) {
-    case 'profile':
-      posOut.set(0, pistol ? -0.15 : 0.05, 7.8 * zoomScale);
-      targetOut.set(0, pistol ? -0.2 : -0.15, 0);
-      break;
-    case 'firstPerson':
-      // Viewmodel-style FPS camera looking down the sights toward +X!
-      if (pistol) {
-        posOut.set(-2.35, 0.56, 0.35);
-        targetOut.set(1.4, 0.25, 0.0);
-      } else if (sniper) {
-        posOut.set(-4.8, 0.92, 0.65);
-        targetOut.set(2.4, 0.45, 0.0);
-      } else {
-        posOut.set(-4.35, 0.78, 0.62);
-        targetOut.set(2.4, 0.32, 0.0);
-      }
-      break;
-    case 'topRail':
-      posOut.set(0.15, 6.8 * zoomScale, 0.35);
-      targetOut.set(0.15, 0, 0);
-      break;
-    case 'receiver':
-      posOut.set(
-        pistol ? 0.15 : 0.35,
-        pistol ? 0.35 : 0.55,
-        pistol ? 2.1 : sniper ? 4.2 : 3.4
-      );
-      targetOut.set(0.05, sniper ? 0.08 : 0.0, 0);
-      break;
-    case 'hero':
-    default:
-      posOut.set(4.1 * zoomScale, 1.55 * (pistol ? 0.72 : 1), 6.4 * zoomScale);
-      targetOut.set(pistol ? 0.0 : 0.1, pistol ? -0.18 : -0.15, 0);
-      break;
-  }
-}
 
 export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportProps>(
   function ArmoryViewport(
@@ -185,7 +73,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
     const mountRef = useRef<HTMLDivElement | null>(null);
     const [contextLost, setContextLost] = useState(false);
 
-    // Refs synced with React props so Three.js loop never tears down
     const stateRef = useRef({
       series,
       selection,
@@ -201,7 +88,7 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
       applySelection: (sel: ViewSelection, activeSeries: WeaponSeriesId) => void;
       applyFinish: (f: FinishId) => void;
       applyWireframe: (w: boolean) => void;
-      triggerCamTransition: (sel: ViewSelection, preset: CameraPresetId) => void;
+      triggerCamTransition: () => void;
       triggerFire: () => void;
       exportGlb: () => void;
       requestRender: () => void;
@@ -210,11 +97,7 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
     useImperativeHandle(ref, () => ({
       triggerFire: () => sceneApiRef.current?.triggerFire(),
       exportGlb: () => sceneApiRef.current?.exportGlb(),
-      resetCamera: () =>
-        sceneApiRef.current?.triggerCamTransition(
-          stateRef.current.selection,
-          stateRef.current.cameraPreset
-        ),
+      resetCamera: () => sceneApiRef.current?.triggerCamTransition(),
     }));
 
     useEffect(() => {
@@ -260,7 +143,7 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
       pmremGenerator.dispose();
 
       const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 120);
-      getCameraGoal(
+      getArmoryCameraGoal(
         stateRef.current.selection,
         stateRef.current.series,
         stateRef.current.cameraPreset,
@@ -279,7 +162,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
       controls.autoRotate = !isSoftwareGl && stateRef.current.autoRotate;
       controls.autoRotateSpeed = 1.1;
 
-      // Studio 3-point lighting + hemisphere fill + optional softbox
       const hemi = new THREE.HemisphereLight(0x9ab8e6, 0x161b22, 0.78);
       scene.add(hemi);
 
@@ -310,12 +192,11 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
         scene.add(softboxTop);
       }
 
-      // Procedural Textures & Materials
       const textures = createProceduralTextures(renderer.capabilities.getMaxAnisotropy());
       const materials: WeaponMaterialSet = createWeaponMaterialSet(textures);
       materials.applyFinish(stateRef.current.finish);
+      materials.setWireframe(stateRef.current.wireframe);
 
-      // Studio Armory Floor + Pedestal
       const floorGeo = new THREE.PlaneGeometry(60, 60);
       const floorMat = new THREE.MeshStandardMaterial({
         map: textures.floorGrid,
@@ -339,7 +220,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
       contactShadow.position.y = -2.33;
       scene.add(contactShadow);
 
-      // Sleek gunsmith display stand (visible in single-weapon mode)
       const standGroup = new THREE.Group();
       const standBaseMat = new THREE.MeshStandardMaterial({
         color: 0x171b22,
@@ -369,7 +249,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
       }
       scene.add(standGroup);
 
-      // Sleek compact pistol display stand (visible in single-pistol mode)
       const pistolStandGroup = new THREE.Group();
       const pistolPlinth = new THREE.Mesh(
         createBeveledBox(2.3, 0.14, 1.1, 0.02, 2),
@@ -396,7 +275,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
       pistolStandGroup.add(pistolCradle);
       scene.add(pistolStandGroup);
 
-      // Build all weapons once & reuse cleanly
       const weaponsRoot = new THREE.Group();
       scene.add(weaponsRoot);
 
@@ -408,7 +286,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
         weaponsRoot.add(w.root);
       }
 
-      // Arrange either single weapon centered on stand OR active series rack
       const applySelection = (sel: ViewSelection, activeSeries: WeaponSeriesId) => {
         if (sel === 'all') {
           standGroup.visible = false;
@@ -433,14 +310,12 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
             const baseX = (w.root.userData.baseX as number) ?? 0;
 
             if (activeSeries === 'pistols') {
-              // 2x3 gallery layout for the 6 pistols
               const row = Math.floor(idx / 3);
               const col = idx % 3;
               w.root.position.x = baseX + (col - 1) * 3.85;
               w.root.position.z = row === 0 ? -1.15 : 1.15;
               w.root.position.y = row === 0 ? 0.65 : -0.55;
             } else if (activeSeries === 'snipers') {
-              // 4-rifle staggered rack for long sniper rifles
               w.root.position.x = baseX;
               w.root.position.z = (idx - 1.5) * 1.65;
               w.root.position.y = (1.5 - idx) * 0.28;
@@ -481,7 +356,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
         renderer.compile(scene, camera);
       }
 
-      // Animation & On-demand Render Loop State
       let frameId = 0;
       let renderBusy = false;
       let renderDirty = false;
@@ -519,9 +393,8 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
       function stepSimulation(dt: number): boolean {
         let needsAnotherFrame = false;
 
-        // 1. Camera preset damping
         if (camTransitionActive) {
-          getCameraGoal(
+          getArmoryCameraGoal(
             stateRef.current.selection,
             stateRef.current.series,
             stateRef.current.cameraPreset,
@@ -549,7 +422,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
           }
         }
 
-        // 2. Exploded view smooth damping
         const targetExplode = stateRef.current.explode;
         if (Math.abs(currentExplode - targetExplode) > 0.001) {
           if (isSoftwareGl) {
@@ -570,7 +442,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
           }
         }
 
-        // 3. Fire / Bolt Action recoil spring
         if (firingActive) {
           fireTimer += dt;
           const activeSel = stateRef.current.selection;
@@ -594,7 +465,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
           } else {
             needsAnotherFrame = true;
             const p = fireTimer / duration;
-            // Bolt cycles back quickly then slams forward
             const boltPulse = p < 0.35 ? p / 0.35 : 1 - (p - 0.35) / 0.65;
             const recoilPulse = Math.sin(p * Math.PI) * Math.exp(-p * 3.5);
 
@@ -623,6 +493,7 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
         }
 
         const autoRot = !isSoftwareGl && stateRef.current.autoRotate;
+        controls.autoRotate = autoRot;
         if (autoRot) {
           needsAnotherFrame = true;
         }
@@ -648,7 +519,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
           const dt = Math.min(clock.getDelta(), 0.05);
           const keepGoing = stepSimulation(dt);
           renderer.render(scene, camera);
-
           const done = () => {
             renderBusy = false;
             if (disposed) return;
@@ -656,7 +526,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
               requestRender();
             }
           };
-
           if (isSoftwareGl) afterDraw(done);
           else done();
         });
@@ -677,7 +546,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
       };
       window.addEventListener('resize', handleResize);
 
-      // Expose imperative hooks for prop updates & toolbar buttons
       sceneApiRef.current = {
         applySelection: (sel, activeSeries) => {
           applySelection(sel, activeSeries);
@@ -701,7 +569,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
           fireTimer = 0;
           const sel = stateRef.current.selection;
           const activeSeries = stateRef.current.series;
-          // Rotate R8 8-shot cylinder 45 degrees per trigger pull
           if (builtWeapons.r8.root.visible && builtWeapons.r8.cylinderGroup) {
             builtWeapons.r8.cylinderGroup.rotation.x += Math.PI / 4;
           }
@@ -719,8 +586,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
           const sel = stateRef.current.selection;
           const activeSeries = stateRef.current.series;
           const exportTarget = sel === 'all' ? weaponsRoot : builtWeapons[sel].root;
-
-          // Ensure clean assembled pose and hide muzzle flash before export
           const savedExplode = currentExplode;
           for (const id of WEAPON_ORDER) {
             const w = builtWeapons[id];
@@ -729,11 +594,9 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
               item.group.position.copy(item.basePos);
             }
           }
-
           exporter.parse(
             exportTarget,
             (result) => {
-              // Restore exploded view state
               for (const id of WEAPON_ORDER) {
                 const w = builtWeapons[id];
                 for (const item of w.explodeGroups) {
@@ -742,7 +605,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
                     .addScaledVector(item.offset, savedExplode);
                 }
               }
-
               if (result instanceof ArrayBuffer) {
                 const blob = new Blob([result], { type: 'model/gltf-binary' });
                 const url = URL.createObjectURL(blob);
@@ -758,7 +620,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
               }
             },
             () => {
-              // Restore on failure
               for (const id of WEAPON_ORDER) {
                 const w = builtWeapons[id];
                 for (const item of w.explodeGroups) {
@@ -774,7 +635,6 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
         requestRender,
       };
 
-      // Initial frame
       requestRender();
 
       return () => {
@@ -787,8 +647,12 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
         renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored);
         controls.dispose();
         weaponsRoot.traverse((obj) => {
-          if ((obj as THREE.Mesh).isMesh) {
-            (obj as THREE.Mesh).geometry.dispose();
+          const mesh = obj as THREE.Mesh;
+          if (mesh.isMesh) {
+            mesh.geometry.dispose();
+            if (mesh.name === 'MuzzleFlash' && mesh.material && !Array.isArray(mesh.material)) {
+              mesh.material.dispose();
+            }
           }
         });
         standGroup.traverse((obj) => {
@@ -811,11 +675,13 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
         textures.dispose();
         envTexture.dispose();
         renderer.dispose();
-        renderer.domElement.remove();
+        if (renderer.domElement.parentElement === container) {
+          container.removeChild(renderer.domElement);
+        }
+        sceneApiRef.current = null;
       };
     }, [onMetricsChange]);
 
-    // Sync React prop updates cleanly without rebuilding WebGL scene
     useEffect(() => {
       sceneApiRef.current?.applySelection(selection, series);
     }, [selection, series]);
@@ -833,12 +699,12 @@ export const ArmoryViewport = forwardRef<ArmoryViewportHandle, ArmoryViewportPro
     }, [explode, autoRotate]);
 
     useEffect(() => {
-      sceneApiRef.current?.triggerCamTransition(selection, cameraPreset);
+      sceneApiRef.current?.triggerCamTransition();
     }, [cameraPreset, cameraPresetNonce, selection]);
 
     return (
       <div className="relative w-full h-full">
-        <div ref={mountRef} className="w-full h-full" />
+        <div ref={mountRef} data-testid="armory-viewport" className="w-full h-full" />
         {contextLost && (
           <div className="absolute inset-0 flex items-center justify-center bg-[#0d1015]/95 text-[#f1f4f8] z-30">
             <div className="text-center space-y-2 max-w-sm px-6">

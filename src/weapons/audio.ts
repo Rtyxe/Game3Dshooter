@@ -1,5 +1,5 @@
 // Studio-grade procedural Web Audio firearm synthesizer (zero external audio files)
-import { WeaponId } from '../types/weapons';
+import { WeaponId } from './weaponSpec';
 
 interface WeaponAudioProfile {
   /** Overall blast gain multiplier */

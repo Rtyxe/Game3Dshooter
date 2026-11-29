@@ -19,8 +19,16 @@ import { createDevObjectEditor, DevObjectCategory, DevObjectInfo } from './devEd
 import { PoseId } from '../character/characterSpec';
 import { OperativeSnapshot, OperativeSpawnConfig } from '../entities/operativeActor';
 import { OperativeManager } from '../entities/operativeManager';
+import { FinishId, WeaponId } from '../weapons/weaponSpec';
+import { PlayerWeaponHudSnapshot, PlayerWeaponViewmodel } from './viewmodel';
 
-export type { DevObjectCategory, DevObjectInfo, OperativeSnapshot, OperativeSpawnConfig };
+export type {
+  DevObjectCategory,
+  DevObjectInfo,
+  OperativeSnapshot,
+  OperativeSpawnConfig,
+  PlayerWeaponHudSnapshot,
+};
 
 export interface EngineProfilerStats {
   fps: number;
@@ -44,6 +52,7 @@ export interface EngineCallbacks {
     snapshot: PlayerHudSnapshot,
     stats: EngineProfilerStats,
     operatives: OperativeSnapshot[],
+    playerWeapon: PlayerWeaponHudSnapshot,
   ) => void;
   onReady: () => void;
 }
@@ -114,8 +123,15 @@ export interface MapEngineHandle {
   getDevPersist: () => boolean;
   getOperatives: () => OperativeSnapshot[];
   setOperativePose: (id: string, poseId: PoseId) => boolean;
+  setOperativeWeapon: (id: string, weaponId: WeaponId, finish?: FinishId) => boolean;
   spawnOperative: (config: OperativeSpawnConfig) => OperativeSnapshot;
   removeOperative: (id: string) => boolean;
+  getPlayerWeapon: () => PlayerWeaponHudSnapshot;
+  switchPlayerWeaponSlot: (slotIndex: number) => boolean;
+  equipPlayerWeapon: (weaponId: WeaponId, finish?: FinishId) => void;
+  setPlayerWeaponFinish: (finish: FinishId) => void;
+  triggerPlayerFire: () => boolean;
+  triggerPlayerReload: () => boolean;
   getQuality: () => QualityLevel;
   getMode: () => CameraMode;
   dispose: () => void;
@@ -172,6 +188,8 @@ export async function createMapEngine(
   const operativeManager = new OperativeManager(texLib.maxAniso, isSoftwareGl);
   operativeManager.spawnDefaultSquads();
   scene.add(operativeManager.group);
+  scene.add(camera);
+  const viewmodel = new PlayerWeaponViewmodel(camera, operativeManager.weaponPool);
 
   callbacks.onLoadProgress(95, 'Calibrating lighting, LOD & post-processing...');
   await yieldFrame();
@@ -248,6 +266,7 @@ export async function createMapEngine(
         lod2: lodCounts.lod2,
       },
       operativeManager.getSnapshots(),
+      viewmodel.getSnapshot(),
     );
   };
 
@@ -258,6 +277,18 @@ export async function createMapEngine(
     emitHud,
     (surf) => audio.playFootstep(surf),
   );
+
+  // Fire equipped FPS weapon on left-click while pointer-locked in FPS mode
+  let prevYaw = player.state.yaw;
+  let prevPitch = player.state.pitch;
+  const onWeaponMouseDown = (e: MouseEvent) => {
+    if (e.button === 0 && !paused && player.mode === 'fps' && player.controls.isLocked) {
+      if (viewmodel.triggerFire()) {
+        emitHud();
+      }
+    }
+  };
+  window.addEventListener('mousedown', onWeaponMouseDown);
 
   if (!isSoftwareGl) {
     // Pre-compile all LOD0 & LOD1 building tiers upfront to prevent first-approach shader compile stutters
@@ -359,6 +390,25 @@ export async function createMapEngine(
     const elapsed = clock.elapsedTime;
 
     player.update(dt, elapsed, paused);
+    const lookDeltaX = player.state.yaw - prevYaw;
+    const lookDeltaY = player.state.pitch - prevPitch;
+    prevYaw = player.state.yaw;
+    prevPitch = player.state.pitch;
+
+    const speedMag = Math.hypot(player.state.vx, player.state.vz);
+    const vmAnimating = viewmodel.update({
+      dt,
+      elapsed,
+      isFpsMode: player.mode === 'fps' && !paused,
+      isMoving: speedMag > 0.35,
+      isSprinting: speedMag > 5.8,
+      isCrouching: player.state.crouching,
+      grounded: player.state.grounded,
+      isLoupe: player.isLoupeEnabled(),
+      lookDeltaX: lookDeltaX * 160,
+      lookDeltaY: lookDeltaY * 160,
+    });
+
     if (!paused && !isSoftwareGl) {
       operativeManager.update(dt, elapsed);
     }
@@ -367,7 +417,7 @@ export async function createMapEngine(
       Math.abs(camera.quaternion.dot(lastCamQuat)) < 0.999999;
 
     let didRender = false;
-    if (!isSoftwareGl || swDirty || camMoved) {
+    if (!isSoftwareGl || swDirty || camMoved || vmAnimating) {
       if (!paused && isSoftwareGl) {
         operativeManager.update(dt, elapsed);
       }
@@ -530,6 +580,7 @@ export async function createMapEngine(
     },
     setAudioMuted: (muted: boolean) => {
       audio.setMuted(muted);
+      viewmodel.setAudioMuted(muted);
     },
     getBuildingsList: () =>
       buildingsRes.buildingEntries.map((b) => ({
@@ -587,6 +638,15 @@ export async function createMapEngine(
       }
       return ok;
     },
+    setOperativeWeapon: (id: string, weaponId: WeaponId, finish?: FinishId) => {
+      const ok = operativeManager.setOperativeWeapon(id, weaponId, finish);
+      if (ok) {
+        operativeManager.update(0, clock.elapsedTime);
+        renderImmediate();
+        emitHud();
+      }
+      return ok;
+    },
     spawnOperative: (config: OperativeSpawnConfig) => {
       const actor = operativeManager.spawnOperative(config);
       renderImmediate();
@@ -601,6 +661,41 @@ export async function createMapEngine(
       }
       return ok;
     },
+    getPlayerWeapon: () => viewmodel.getSnapshot(),
+    switchPlayerWeaponSlot: (slotIndex: number) => {
+      const ok = viewmodel.switchSlot(slotIndex);
+      if (ok) {
+        renderImmediate();
+        emitHud();
+      }
+      return ok;
+    },
+    equipPlayerWeapon: (weaponId: WeaponId, finish?: FinishId) => {
+      viewmodel.equipWeapon(weaponId, finish);
+      renderImmediate();
+      emitHud();
+    },
+    setPlayerWeaponFinish: (finish: FinishId) => {
+      viewmodel.setFinish(finish);
+      renderImmediate();
+      emitHud();
+    },
+    triggerPlayerFire: () => {
+      const fired = viewmodel.triggerFire();
+      if (fired) {
+        renderImmediate();
+        emitHud();
+      }
+      return fired;
+    },
+    triggerPlayerReload: () => {
+      const reloaded = viewmodel.triggerReload();
+      if (reloaded) {
+        renderImmediate();
+        emitHud();
+      }
+      return reloaded;
+    },
     getQuality: () => currentQuality,
     getMode: () => player.mode,
     dispose: () => {
@@ -610,6 +705,7 @@ export async function createMapEngine(
 
       window.removeEventListener('pointerdown', unlockAudio);
       window.removeEventListener('keydown', unlockAudio);
+      window.removeEventListener('mousedown', onWeaponMouseDown);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       player.dispose(renderer.domElement);
@@ -617,6 +713,7 @@ export async function createMapEngine(
       lodManager.dispose();
       audio.dispose();
       lightingRig.dispose();
+      viewmodel.dispose();
       operativeManager.dispose();
 
       for (const d of texLib.disposables) d.dispose();
