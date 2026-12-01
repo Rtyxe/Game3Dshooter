@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArmoryScene } from '../three/ArmoryScene';
-import type { AssetId, RpgPhase } from '../three/kinematics';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArsenalScene } from '../arsenal/ArsenalScene';
+import type { AssetId, RpgPhase } from '../arsenal/kinematics';
 
-export interface ArmoryViewportProps {
+export interface ArsenalViewportProps {
   selectedAsset: AssetId;
   explodeAmount: number;
   autoRotate: boolean;
@@ -14,10 +14,10 @@ export interface ArmoryViewportProps {
     minigunSpinning: boolean;
     minigunFiring: boolean;
   }) => void;
-  sceneRef: React.MutableRefObject<ArmoryScene | null>;
+  sceneRef: React.MutableRefObject<ArsenalScene | null>;
 }
 
-export function ArmoryViewport({
+export function ArsenalViewport({
   selectedAsset,
   explodeAmount,
   autoRotate,
@@ -26,7 +26,7 @@ export function ArmoryViewport({
   onSelectAsset,
   onAnimationStateChange,
   sceneRef,
-}: ArmoryViewportProps) {
+}: ArsenalViewportProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [contextLost, setContextLost] = useState(false);
 
@@ -37,7 +37,7 @@ export function ArmoryViewport({
     const container = mountRef.current;
     if (!container) return;
 
-    const scene = new ArmoryScene(container, {
+    const scene = new ArsenalScene(container, {
       onSelectAsset: (id) => callbacksRef.current.onSelectAsset(id),
       onAnimationStateChange: (st) =>
         callbacksRef.current.onAnimationStateChange(st),
@@ -45,19 +45,18 @@ export function ArmoryViewport({
     });
     sceneRef.current = scene;
 
-    // Expose read-only state hook for verification
     (
       window as unknown as {
-        __ARMORY_DEBUG__?: () => ReturnType<ArmoryScene['getDebugState']>;
+        __ARSENAL_DEBUG__?: () => ReturnType<ArsenalScene['getDebugState']>;
       }
-    ).__ARMORY_DEBUG__ = () => scene.getDebugState();
+    ).__ARSENAL_DEBUG__ = () => scene.getDebugState();
 
     return () => {
       delete (
         window as unknown as {
-          __ARMORY_DEBUG__?: () => ReturnType<ArmoryScene['getDebugState']>;
+          __ARSENAL_DEBUG__?: () => ReturnType<ArsenalScene['getDebugState']>;
         }
-      ).__ARMORY_DEBUG__;
+      ).__ARSENAL_DEBUG__;
       scene.dispose();
       sceneRef.current = null;
     };
@@ -84,15 +83,15 @@ export function ArmoryViewport({
   }, [minigunFiring, sceneRef]);
 
   return (
-    <div className="relative w-full h-full">
+    <div className="relative h-full w-full">
       <div
         ref={mountRef}
-        data-testid="armory-canvas-container"
-        className="w-full h-full cursor-grab active:cursor-grabbing"
+        data-testid="arsenal-canvas-container"
+        className="h-full w-full cursor-grab active:cursor-grabbing"
       />
       {contextLost && (
-        <div className="absolute inset-0 flex items-center justify-center bg-[#0e1116] text-slate-200 p-6">
-          <div className="max-w-md text-center space-y-2">
+        <div className="absolute inset-0 flex items-center justify-center bg-[#0e1116] p-6 text-slate-200">
+          <div className="max-w-md space-y-2 text-center">
             <h2 className="text-lg font-semibold">Контекст WebGL приостановлен</h2>
             <p className="text-sm text-slate-400">
               Обновите страницу, чтобы восстановить 3D-сцену.

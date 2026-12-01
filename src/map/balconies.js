@@ -74,10 +74,10 @@ export function buildAnchoredBalcony(spec = {}, matLib, disposables = []) {
   }
 
   // Front vertical balusters + decorative wrought rings
-  const balSpacing = 0.2;
+  const balSpacing = 0.26;
   const balH = railHeight - 0.1;
   const balY = slabThick * 0.5 + railHeight * 0.5;
-  const ringGeo = new THREE.TorusGeometry(0.075, 0.012, 6, 12);
+  const ringGeo = new THREE.TorusGeometry(0.075, 0.012, 3, 8);
   disposables.push(ringGeo);
 
   for (let bx = -width * 0.5 + 0.22; bx <= width * 0.5 - 0.22; bx += balSpacing) {
@@ -88,7 +88,7 @@ export function buildAnchoredBalcony(spec = {}, matLib, disposables = []) {
       group.add(ring);
     }
   }
-  for (let bz = 0.22; bz <= depth - 0.22; bz += 0.24) {
+  for (let bz = 0.26; bz <= depth - 0.22; bz += 0.32) {
     for (const sx of [-1, 1]) {
       addBox(0.024, balH, 0.024, sx * (width * 0.5 - 0.06), balY, bz, ironMat);
     }
@@ -125,8 +125,8 @@ export function buildAnchoredBalcony(spec = {}, matLib, disposables = []) {
 
   // 6. Terracotta Flowerpots + Foliage on Balcony Floor
   if (hasPots) {
-    const potGeo = new THREE.CylinderGeometry(0.14, 0.095, 0.24, 10);
-    const bushGeo = new THREE.DodecahedronGeometry(0.18, 0);
+    const potGeo = new THREE.CylinderGeometry(0.14, 0.095, 0.24, 6);
+    const bushGeo = new THREE.OctahedronGeometry(0.18, 0);
     disposables.push(potGeo, bushGeo);
     for (const px of [-width * 0.36, width * 0.34]) {
       const pot = new THREE.Mesh(potGeo, matLib.terracottaMat);
@@ -141,14 +141,13 @@ export function buildAnchoredBalcony(spec = {}, matLib, disposables = []) {
 
   // 7. Hanging Laundry Wire & Draped Cloths
   if (hasLaundry) {
-    const lineGeo = new THREE.CylinderGeometry(0.008, 0.008, width * 0.82, 6);
-    lineGeo.rotateZ(Math.PI / 2);
+    const lineGeo = new THREE.BoxGeometry(width * 0.82, 0.014, 0.014);
     const line = new THREE.Mesh(lineGeo, ironMat);
     line.position.set(0, slabThick * 0.5 + 1.55, frontZ - 0.14);
     group.add(line);
     disposables.push(lineGeo);
 
-    const clothGeo = new THREE.PlaneGeometry(0.36, 0.48, 3, 4);
+    const clothGeo = new THREE.PlaneGeometry(0.36, 0.48, 1, 2);
     const clothColors = [matLib.awningMaterials[2], matLib.awningMaterials[3]];
     for (let c = 0; c < 2; c++) {
       const cloth = new THREE.Mesh(clothGeo, clothColors[c % clothColors.length]);

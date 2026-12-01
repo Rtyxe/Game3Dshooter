@@ -219,12 +219,12 @@ export function addBuildingArchitecturalTrim({
       const px = x + sx * (w * 0.5 - 0.12);
       const pz = z + sz * (d * 0.5 - 0.12);
       if (useRoundedCorners) {
-        const cyl = new THREE.CylinderGeometry(0.28, 0.32, h - 0.04, 10);
+        const cyl = new THREE.CylinderGeometry(0.28, 0.32, h - 0.04, 8);
         cyl.translate(x + sx * (w * 0.5 - 0.08), baseY + (h - 0.04) * 0.5, z + sz * (d * 0.5 - 0.08));
         corniceBucket.push(cyl);
       } else {
         // Alternating rusticated quoins up the corner (prouder than pilaster so no coplanar overlap)
-        const stepH = 0.58;
+        const stepH = 0.78;
         for (let qy = 0.72; qy < h - 0.45; qy += stepH * 2) {
           const quoinSize = qy % (stepH * 4) < stepH ? 0.52 : 0.44;
           pushScaledBox(
@@ -256,14 +256,14 @@ export function addBuildingArchitecturalTrim({
   // Crown cornice + dentils slightly below roof line so top never fights parapet/roof slab
   const crownY = baseY + h - 0.16 - Math.abs(trimEps) * 0.5;
   pushScaledBox(corniceBucket, w + 0.28, 0.22, d + 0.28, x, crownY, z, 0.25);
-  const dentilSpacing = 0.55;
-  for (let dx = -w * 0.5 + 0.6; dx <= w * 0.5 - 0.6; dx += dentilSpacing) {
-    pushScaledBox(corniceBucket, 0.18, 0.14, 0.14, x + dx, crownY - 0.16, z + d * 0.5 + 0.08, 0.35);
-    pushScaledBox(corniceBucket, 0.18, 0.14, 0.14, x + dx, crownY - 0.16, z - d * 0.5 - 0.08, 0.35);
+  const dentilSpacing = 0.95;
+  for (let dx = -w * 0.5 + 0.65; dx <= w * 0.5 - 0.65; dx += dentilSpacing) {
+    pushScaledBox(corniceBucket, 0.28, 0.14, 0.14, x + dx, crownY - 0.16, z + d * 0.5 + 0.08, 0.35);
+    pushScaledBox(corniceBucket, 0.28, 0.14, 0.14, x + dx, crownY - 0.16, z - d * 0.5 - 0.08, 0.35);
   }
-  for (let dz = -d * 0.5 + 0.6; dz <= d * 0.5 - 0.6; dz += dentilSpacing) {
-    pushScaledBox(corniceBucket, 0.14, 0.14, 0.18, x + w * 0.5 + 0.08, crownY - 0.16, z + dz, 0.35);
-    pushScaledBox(corniceBucket, 0.14, 0.14, 0.18, x - w * 0.5 - 0.08, crownY - 0.16, z + dz, 0.35);
+  for (let dz = -d * 0.5 + 0.65; dz <= d * 0.5 - 0.65; dz += dentilSpacing) {
+    pushScaledBox(corniceBucket, 0.14, 0.14, 0.28, x + w * 0.5 + 0.08, crownY - 0.16, z + dz, 0.35);
+    pushScaledBox(corniceBucket, 0.14, 0.14, 0.28, x - w * 0.5 - 0.08, crownY - 0.16, z + dz, 0.35);
   }
 }
 
@@ -284,7 +284,7 @@ export function addWallMicroDamageAndRelief({
 
   // 1. Protruding volumetric stone blocks (1-3cm relief) via InstancedMesh
   const stoneGeo = new THREE.BoxGeometry(0.42, 0.2, 0.045);
-  const blockCount = Math.min(44, Math.max(12, Math.floor((w + d) * 0.65)));
+  const blockCount = Math.min(24, Math.max(8, Math.floor((w + d) * 0.4)));
   const stoneInst = new THREE.InstancedMesh(stoneGeo, matLib.corniceMat, blockCount);
   const dummy = new THREE.Object3D();
 
@@ -374,7 +374,7 @@ export function addWallMicroDamageAndRelief({
 
     // Exposed bent rebar on damaged / unfinished buildings
     if (archetype === 'unfinished' || rand() < 0.45) {
-      const rebarGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.52, 6);
+      const rebarGeo = new THREE.BoxGeometry(0.025, 0.52, 0.025);
       const rebar = new THREE.Mesh(rebarGeo, matLib.rustySteelMat);
       rebar.position.copy(patchMesh.position);
       rebar.position.y += ph * 0.2;

@@ -185,8 +185,8 @@ export function buildBuildings(texLib, matLib, options = {}) {
     bevelEnabled: true,
     bevelThickness: 0.06,
     bevelSize: 0.05,
-    bevelSegments: 2,
-    curveSegments: 18,
+    bevelSegments: 1,
+    curveSegments: 12,
   });
   archGeo.rotateY(Math.PI / 2);
   archGeo.translate(33.14, 0, 0);
@@ -411,10 +411,10 @@ export function buildBuildings(texLib, matLib, options = {}) {
   pushScaledBox(wallBuckets[0], 4.4, 28, 4.4, 72, 14, -72, 0.2);
   pushScaledBox(corniceBucket, 5.4, 0.55, 5.4, 72, 21.5, -72, 0.2);
   pushScaledBox(ironBucket, 5.3, 0.85, 5.3, 72, 22.2, -72);
-  const minaretDome = new THREE.SphereGeometry(2.1, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62);
+  const minaretDome = new THREE.SphereGeometry(2.1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
   minaretDome.translate(72, 28, -72);
   tealBucket.push(minaretDome);
-  const spire = new THREE.CylinderGeometry(0.05, 0.08, 2.6, 8);
+  const spire = new THREE.CylinderGeometry(0.05, 0.08, 2.6, 6);
   spire.translate(72, 30.8, -72);
   ironBucket.push(spire);
 
@@ -431,7 +431,7 @@ export function buildBuildings(texLib, matLib, options = {}) {
     const mid = a.clone().lerp(b, 0.5);
     mid.y -= 1.15;
     const curve = new THREE.CatmullRomCurve3([a, mid, b]);
-    wireBucket.push(new THREE.TubeGeometry(curve, 12, 0.025, 5, false));
+    wireBucket.push(new THREE.TubeGeometry(curve, 8, 0.025, 4, false));
   }
 
   wallBuckets.forEach((b, i) => mergeBucket(b, matLib.wallMaterials[i], staticExtrasGroup, disposables));

@@ -79,10 +79,10 @@ export function buildBuildingRoof(spec, archetype, matLib, options = {}) {
 
       // Crenellated stepped merlons on mosque/residential rooftops
       if (archetype === 'mosque' || archetype === 'residential') {
-        const step = 1.25;
+        const step = 1.65;
         for (let mx = -w * 0.5 + 0.7; mx <= w * 0.5 - 0.7; mx += step) {
-          pushScaledBox(parapetBucket, 0.55, 0.34, pThick + 0.04, x + mx, roofY + pHeight + 0.22, z + d * 0.5 - pThick * 0.5, 0.35);
-          pushScaledBox(parapetBucket, 0.55, 0.34, pThick + 0.04, x + mx, roofY + pHeight + 0.22, z - d * 0.5 + pThick * 0.5, 0.35);
+          pushScaledBox(parapetBucket, 0.68, 0.34, pThick + 0.04, x + mx, roofY + pHeight + 0.22, z + d * 0.5 - pThick * 0.5, 0.35);
+          pushScaledBox(parapetBucket, 0.68, 0.34, pThick + 0.04, x + mx, roofY + pHeight + 0.22, z - d * 0.5 + pThick * 0.5, 0.35);
         }
       }
     }
@@ -91,12 +91,12 @@ export function buildBuildingRoof(spec, archetype, matLib, options = {}) {
   // 3. Perimeter Roof Gutter & Clamped Vertical Downspout down a building corner
   const dsCornerX = x + (rand() > 0.5 ? 1 : -1) * (w * 0.5 - 0.18);
   const dsCornerZ = z + d * 0.5 + 0.06;
-  const dsPipe = new THREE.CylinderGeometry(0.055, 0.055, h + 0.2, 8);
+  const dsPipe = new THREE.CylinderGeometry(0.055, 0.055, h + 0.2, 6);
   dsPipe.translate(dsCornerX, baseY + h * 0.5, dsCornerZ);
   steelBucket.push(dsPipe);
 
-  // Wall bracket clamps every 2.2m along downspout
-  for (let cy = baseY + 1.0; cy < roofY - 0.4; cy += 2.2) {
+  // Wall bracket clamps every 3.2m along downspout
+  for (let cy = baseY + 1.2; cy < roofY - 0.4; cy += 3.2) {
     pushScaledBox(ironBucket, 0.16, 0.04, 0.12, dsCornerX, cy, dsCornerZ - 0.03);
   }
   // Curved discharge shoe at bottom
@@ -105,15 +105,15 @@ export function buildBuildingRoof(spec, archetype, matLib, options = {}) {
   // 4. Mosque Ribbed Teal Dome & Crescent Finial
   if (archetype === 'mosque') {
     const drumR = Math.min(w, d) * 0.28;
-    const drum = new THREE.CylinderGeometry(drumR, drumR * 1.04, 1.35, 16);
+    const drum = new THREE.CylinderGeometry(drumR, drumR * 1.04, 1.35, 12);
     drum.translate(x, roofY + 0.68, z);
     parapetBucket.push(drum);
 
-    const dome = new THREE.SphereGeometry(drumR * 0.98, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.6);
+    const dome = new THREE.SphereGeometry(drumR * 0.98, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6);
     dome.translate(x, roofY + 1.32, z);
     tealBucket.push(dome);
 
-    const finial = new THREE.CylinderGeometry(0.03, 0.055, 1.35, 6);
+    const finial = new THREE.CylinderGeometry(0.03, 0.055, 1.35, 5);
     finial.translate(x, roofY + drumR * 0.95 + 1.9, z);
     ironBucket.push(finial);
   }
@@ -142,7 +142,7 @@ export function buildBuildingRoof(spec, archetype, matLib, options = {}) {
     const chZ = z - d * 0.25;
     pushScaledBox(brickBucket, 0.62, 1.45, 0.62, chX, roofY + 0.72, chZ, 0.4);
     pushScaledBox(parapetBucket, 0.74, 0.1, 0.74, chX, roofY + 1.48, chZ, 0.35);
-    const flue = new THREE.CylinderGeometry(0.11, 0.13, 0.32, 8);
+    const flue = new THREE.CylinderGeometry(0.11, 0.13, 0.32, 6);
     flue.translate(chX, roofY + 1.66, chZ);
     terracottaBucket.push(flue);
   }
@@ -154,9 +154,9 @@ export function buildBuildingRoof(spec, archetype, matLib, options = {}) {
     // Horizontal galvanized duct run + elbow
     pushScaledBox(steelBucket, Math.min(w * 0.45, 3.2), 0.36, 0.38, hx - 1.4, roofY + 0.32, hz);
     // Mushroom exhaust vent
-    const stem = new THREE.CylinderGeometry(0.14, 0.16, 0.48, 8);
+    const stem = new THREE.CylinderGeometry(0.14, 0.16, 0.48, 6);
     stem.translate(hx + 1.35, roofY + 0.24, hz - 0.6);
-    const cap = new THREE.ConeGeometry(0.32, 0.18, 10);
+    const cap = new THREE.ConeGeometry(0.32, 0.18, 8);
     cap.translate(hx + 1.35, roofY + 0.54, hz - 0.6);
     steelBucket.push(stem, cap);
   }
@@ -171,10 +171,10 @@ export function buildBuildingRoof(spec, archetype, matLib, options = {}) {
       }
     }
     pushScaledBox(ironBucket, 1.18, 0.08, 1.18, tx, roofY + 1.26, tz);
-    const tankGeo = new THREE.CylinderGeometry(0.64, 0.64, 1.45, 14);
+    const tankGeo = new THREE.CylinderGeometry(0.64, 0.64, 1.45, 10);
     tankGeo.translate(tx, roofY + 2.02, tz);
     steelBucket.push(tankGeo);
-    const lidGeo = new THREE.ConeGeometry(0.66, 0.22, 14);
+    const lidGeo = new THREE.ConeGeometry(0.66, 0.22, 10);
     lidGeo.translate(tx, roofY + 2.84, tz);
     steelBucket.push(lidGeo);
   }
@@ -195,7 +195,7 @@ export function buildBuildingRoof(spec, archetype, matLib, options = {}) {
     const mx = x - w * 0.32;
     const mz = z + d * 0.26;
     const mastH = 3.4 + rand() * 1.6;
-    const mast = new THREE.CylinderGeometry(0.032, 0.045, mastH, 6);
+    const mast = new THREE.CylinderGeometry(0.032, 0.045, mastH, 5);
     mast.translate(mx, roofY + mastH * 0.5, mz);
     steelBucket.push(mast);
 
@@ -203,23 +203,28 @@ export function buildBuildingRoof(spec, archetype, matLib, options = {}) {
     for (const dy of [mastH * 0.72, mastH * 0.88]) {
       pushScaledBox(steelBucket, 0.95, 0.025, 0.025, mx, roofY + dy, mz);
     }
-    // 3 diagonal stay wires anchoring mast down to roof
+    // 3 diagonal stay wires anchoring mast down to roof (lightweight 4-sided open cylinders)
+    const upVec = new THREE.Vector3(0, 1, 0);
     for (let k = 0; k < 3; k++) {
       const ang = (k / 3) * Math.PI * 2 + 0.4;
       const anchor = new THREE.Vector3(mx + Math.cos(ang) * 1.15, roofY + 0.06, mz + Math.sin(ang) * 1.15);
       const top = new THREE.Vector3(mx, roofY + mastH * 0.68, mz);
-      const curve = new THREE.LineCurve3(top, anchor);
-      ironBucket.push(new THREE.TubeGeometry(curve, 2, 0.01, 4, false));
+      const dir = top.clone().sub(anchor);
+      const len = dir.length();
+      const wire = new THREE.CylinderGeometry(0.01, 0.01, len, 4, 1, true);
+      wire.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(upVec, dir.normalize()));
+      wire.translate((top.x + anchor.x) * 0.5, (top.y + anchor.y) * 0.5, (top.z + anchor.z) * 0.5);
+      ironBucket.push(wire);
     }
   }
 
   if (spec.rooftopProps?.includes('dish') || rand() < 0.5) {
     const dx = x + w * 0.28;
     const dz = z + d * 0.28;
-    const dishPost = new THREE.CylinderGeometry(0.035, 0.045, 0.65, 6);
+    const dishPost = new THREE.CylinderGeometry(0.035, 0.045, 0.65, 5);
     dishPost.translate(dx, roofY + 0.32, dz);
     steelBucket.push(dishPost);
-    const dishBowl = new THREE.SphereGeometry(0.45, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.35);
+    const dishBowl = new THREE.SphereGeometry(0.45, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.35);
     dishBowl.rotateX(Math.PI * 0.32);
     dishBowl.translate(dx, roofY + 0.72, dz);
     steelBucket.push(dishBowl);

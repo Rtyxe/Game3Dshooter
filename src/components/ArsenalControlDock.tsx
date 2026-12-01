@@ -7,9 +7,9 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import { ASSET_LIST, type AssetId, type RpgPhase } from '../three/kinematics';
+import { ASSET_LIST, type AssetId, type RpgPhase } from '../arsenal/kinematics';
 
-export interface ControlDockProps {
+export interface ArsenalControlDockProps {
   selectedAsset: AssetId;
   onSelectAsset: (id: AssetId) => void;
   rpgPhase: RpgPhase;
@@ -26,7 +26,7 @@ export interface ControlDockProps {
   onToggleCollapsed: () => void;
 }
 
-export function ControlDock({
+export function ArsenalControlDock({
   selectedAsset,
   onSelectAsset,
   rpgPhase,
@@ -41,39 +41,37 @@ export function ControlDock({
   onToggleMuted,
   collapsed,
   onToggleCollapsed,
-}: ControlDockProps) {
+}: ArsenalControlDockProps) {
   const rpgBusy = rpgPhase !== 'idle';
 
   return (
     <div
-      className={`fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[min(940px,95vw)] transition-transform duration-200 ease-out ${
+      className={`fixed bottom-4 left-1/2 z-20 w-[min(940px,95vw)] -translate-x-1/2 transition-transform duration-200 ease-out ${
         collapsed ? 'translate-y-[calc(100%-30px)]' : 'translate-y-0'
       }`}
     >
-      {/* Collapse / Expand tab attached to top edge of dock */}
-      <div className="flex justify-center mb-1.5">
+      <div className="mb-1.5 flex justify-center">
         <button
           type="button"
           onClick={onToggleCollapsed}
           aria-expanded={!collapsed}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-t-lg bg-[#161b24]/95 border border-b-0 border-white/10 text-xs font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-t-lg border border-b-0 border-white/10 bg-[#161b24]/95 px-3 py-1 text-xs font-medium text-slate-300 transition-colors hover:text-white shrink-0"
         >
           {collapsed ? (
             <>
-              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Показать панель</span>
             </>
           ) : (
             <>
-              <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Скрыть панель</span>
             </>
           )}
         </button>
       </div>
 
-      {/* Main Dock Surface (no backdrop-blur over WebGL) */}
-      <div className="bg-[#151a22]/96 border border-white/12 rounded-2xl p-2 sm:p-3 shadow-2xl space-y-2 sm:space-y-2.5">
+      <div className="space-y-2 rounded-2xl border border-white/12 bg-[#151a22]/96 p-2 shadow-2xl sm:space-y-2.5 sm:p-3">
         {/* Row 1: Model selector tabs */}
         <div
           role="tablist"
@@ -89,9 +87,9 @@ export function ControlDock({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelectAsset(item.id)}
-                className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                className={`cursor-pointer whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400 ${
                   active
-                    ? 'bg-amber-500 text-slate-950 font-semibold'
+                    ? 'bg-amber-500 font-semibold text-slate-950'
                     : 'bg-white/[0.04] text-slate-300 hover:bg-white/[0.09] hover:text-white'
                 }`}
               >
@@ -102,20 +100,19 @@ export function ControlDock({
         </div>
 
         {/* Row 2: Weapon Firing Animations + Exploded View + Camera/Audio toggles */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/[0.08]">
-          {/* Firing controls */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-1">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onFireRpg}
               disabled={rpgBusy}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+              className={`inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 rpgBusy
-                  ? 'bg-amber-500/30 text-amber-200 cursor-wait'
-                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                  ? 'cursor-wait bg-amber-500/30 text-amber-200'
+                  : 'cursor-pointer bg-amber-500 text-slate-950 hover:bg-amber-400'
               }`}
             >
-              <Flame className="w-4 h-4" aria-hidden="true" />
+              <Flame className="h-4 w-4" aria-hidden="true" />
               <span>
                 {rpgPhase === 'firing'
                   ? 'Пуск ракеты...'
@@ -124,27 +121,25 @@ export function ControlDock({
                     : 'Выстрел РПГ'}
               </span>
             </button>
-
             <button
               type="button"
               aria-pressed={minigunFiring}
               onClick={onToggleMinigun}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+              className={`inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 minigunFiring
-                  ? 'bg-red-600 hover:bg-red-500 text-white'
-                  : 'bg-white/[0.08] hover:bg-white/[0.14] text-slate-100 border border-white/10'
+                  ? 'bg-red-600 text-white hover:bg-red-500'
+                  : 'border border-white/10 bg-white/[0.08] text-slate-100 hover:bg-white/[0.14]'
               }`}
             >
-              <Zap className="w-4 h-4" aria-hidden="true" />
+              <Zap className="h-4 w-4" aria-hidden="true" />
               <span>
                 {minigunFiring ? 'Остановить миниган' : 'Огонь минигана'}
               </span>
             </button>
           </div>
 
-          {/* Exploded View slider & utility buttons */}
-          <div className="flex items-center gap-3 ml-auto">
-            <label className="flex items-center gap-2.5 text-xs text-slate-300 whitespace-nowrap shrink-0">
+          <div className="ml-auto flex items-center gap-3">
+            <label className="flex items-center gap-2.5 whitespace-nowrap text-xs text-slate-300 shrink-0">
               <span>Разборка</span>
               <input
                 type="range"
@@ -165,13 +160,13 @@ export function ControlDock({
               aria-pressed={autoRotate}
               aria-label="Автоматическое вращение камеры"
               onClick={onToggleAutoRotate}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-colors shrink-0 ${
                 autoRotate
                   ? 'bg-slate-200 text-slate-950'
                   : 'bg-white/[0.06] text-slate-300 hover:bg-white/[0.12] hover:text-white'
               }`}
             >
-              <RotateCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Вращение</span>
             </button>
 
@@ -180,12 +175,12 @@ export function ControlDock({
               aria-pressed={!muted}
               aria-label={muted ? 'Включить звук' : 'Выключить звук'}
               onClick={onToggleMuted}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-white/[0.06] text-slate-300 hover:bg-white/[0.12] hover:text-white transition-colors shrink-0 cursor-pointer"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-white/[0.06] text-slate-300 transition-colors hover:bg-white/[0.12] hover:text-white shrink-0"
             >
               {muted ? (
-                <VolumeX className="w-4 h-4" aria-hidden="true" />
+                <VolumeX className="h-4 w-4" aria-hidden="true" />
               ) : (
-                <Volume2 className="w-4 h-4" aria-hidden="true" />
+                <Volume2 className="h-4 w-4" aria-hidden="true" />
               )}
             </button>
           </div>

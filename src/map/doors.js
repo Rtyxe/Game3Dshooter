@@ -64,13 +64,13 @@ export function buildDetailedDoor(spec = {}, matLib, disposables = []) {
 
   if (type === 'arched_entry') {
     const archH = 0.34;
-    const segments = 9;
+    const segments = 5;
     const r = w * 0.45;
     for (let i = 0; i < segments; i++) {
-      const a = Math.PI * (0.08 + (i / (segments - 1)) * 0.84);
+      const a = Math.PI * (0.12 + (i / (segments - 1)) * 0.76);
       const isKey = i === Math.floor(segments / 2);
       addBox(
-        isKey ? 0.15 : 0.13,
+        isKey ? 0.18 : 0.2,
         isKey ? 0.2 : 0.17,
         recessDepth + 0.03,
         Math.cos(a) * r,
@@ -101,8 +101,8 @@ export function buildDetailedDoor(spec = {}, matLib, disposables = []) {
     addBox(0.065, leafH, 0.08, w * 0.5 - 0.09, leafH * 0.5 + 0.08, leafZ + 0.02, ironMat);
 
     const closedH = Math.max(0.45, leafH * (1 - THREE.MathUtils.clamp(rollOpenRatio, 0, 0.88)));
-    const slatPitch = 0.12;
-    const slats = Math.max(4, Math.floor(closedH / slatPitch));
+    const slatPitch = 0.18;
+    const slats = Math.max(3, Math.floor(closedH / slatPitch));
     const shutterBaseY = h - 0.28 - closedH;
     const slatMat = color === 'blue' ? matLib.blueShutterMat : matLib.rustySteelMat;
 
@@ -165,13 +165,13 @@ export function buildDetailedDoor(spec = {}, matLib, disposables = []) {
     // Raised/recessed panels or iron rivet bands
     if (type === 'iron_riveted') {
       const bandGeo = new THREE.BoxGeometry(leafW * 0.94, 0.075, 0.082);
-      const rivetGeo = new THREE.SphereGeometry(0.015, 6, 6);
+      const rivetGeo = new THREE.OctahedronGeometry(0.017, 0);
       disposables.push(bandGeo, rivetGeo);
       for (const ry of [0.28, leafH * 0.52, leafH - 0.28]) {
         const band = new THREE.Mesh(bandGeo, ironMat);
         band.position.set(leafW * 0.5, ry, 0.006);
         leafPivot.add(band);
-        for (let rx = 0.12; rx <= leafW - 0.12; rx += 0.18) {
+        for (let rx = 0.14; rx <= leafW - 0.12; rx += 0.24) {
           const riv = new THREE.Mesh(rivetGeo, steelMat);
           riv.position.set(rx, ry, 0.048);
           leafPivot.add(riv);
@@ -197,7 +197,7 @@ export function buildDetailedDoor(spec = {}, matLib, disposables = []) {
     }
 
     // Iron hinge barrels on left stile + brass lever handle & lock escutcheon on right stile
-    const hingeGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.12, 8);
+    const hingeGeo = new THREE.BoxGeometry(0.032, 0.12, 0.032);
     disposables.push(hingeGeo);
     for (const hy of [0.35, leafH * 0.5, leafH - 0.35]) {
       const hg = new THREE.Mesh(hingeGeo, ironMat);

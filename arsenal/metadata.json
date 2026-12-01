@@ -1,6 +1,0 @@
-{
-  "name": "Тактический арсенал 3D",
-  "description": "Интерактивная 3D-мастерская с моделями РПГ, большого минигана, аптечек и канистры бензина с анимацией стрельбы.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

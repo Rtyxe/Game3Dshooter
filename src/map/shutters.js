@@ -29,13 +29,14 @@ export function buildDetailedShutterLeaf({
   side = -1,
   woodMat,
   ironMat,
+  detailed = true,
   rand = Math.random,
   disposables = [],
 }) {
   const leafPivot = new THREE.Group();
   const dir = side < 0 ? 1 : -1; // direction from hinge edge toward window center
-  const plankCount = Math.max(3, Math.round(leafW / 0.11));
-  const gap = 0.005;
+  const plankCount = leafW > 0.72 ? 3 : 2;
+  const gap = 0.006;
   const plankW = (leafW - gap * (plankCount - 1)) / plankCount;
   const plankThick = 0.032;
 
@@ -53,14 +54,13 @@ export function buildDetailedShutterLeaf({
     leafPivot.add(plank);
   }
 
-  // Horizontal cross-battens (top, bottom, and optional middle for tall shutters)
+  // Horizontal cross-battens (top & bottom) + diagonal Z-brace
   const battenH = 0.068;
   const battenThick = 0.024;
   const battenGeo = new THREE.BoxGeometry(leafW * 0.94, battenH, battenThick);
-  const battenYs = leafH > 1.35 ? [-leafH * 0.36, 0, leafH * 0.36] : [-leafH * 0.35, leafH * 0.35];
   disposables.push(battenGeo);
 
-  for (const by of battenYs) {
+  for (const by of [-leafH * 0.35, leafH * 0.35]) {
     const batten = new THREE.Mesh(battenGeo, woodMat);
     batten.position.set(dir * leafW * 0.5, by, plankThick * 0.5 + battenThick * 0.45);
     batten.castShadow = true;
@@ -68,7 +68,6 @@ export function buildDetailedShutterLeaf({
     leafPivot.add(batten);
   }
 
-  // Diagonal Z-brace between top and bottom battens
   const braceSpanY = leafH * 0.68;
   const braceSpanX = leafW * 0.82;
   const braceLen = Math.hypot(braceSpanX, braceSpanY);
@@ -81,28 +80,32 @@ export function buildDetailedShutterLeaf({
   disposables.push(braceGeo);
 
   // Forged iron strap hinges + hinge pin barrels + slide latch bolt
-  const strapLen = Math.min(leafW * 0.72, 0.34);
-  const strapGeo = new THREE.BoxGeometry(strapLen, 0.032, 0.012);
-  const pinGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.065, 8);
-  disposables.push(strapGeo, pinGeo);
+  if (detailed) {
+    const strapLen = Math.min(leafW * 0.72, 0.34);
+    const strapGeo = new THREE.BoxGeometry(strapLen, 0.032, 0.012);
+    const pinGeo = new THREE.BoxGeometry(0.026, 0.065, 0.026);
+    disposables.push(strapGeo, pinGeo);
 
-  for (const hy of [-leafH * 0.36, leafH * 0.36]) {
-    const strap = new THREE.Mesh(strapGeo, ironMat);
-    strap.position.set(dir * strapLen * 0.5, hy, plankThick * 0.5 + battenThick + 0.004);
-    strap.castShadow = true;
-    leafPivot.add(strap);
+    for (const hy of [-leafH * 0.35, leafH * 0.35]) {
+      const strap = new THREE.Mesh(strapGeo, ironMat);
+      strap.position.set(dir * strapLen * 0.5, hy, plankThick * 0.5 + battenThick + 0.004);
+      strap.castShadow = true;
+      leafPivot.add(strap);
 
-    const pin = new THREE.Mesh(pinGeo, ironMat);
-    pin.position.set(0, hy, plankThick * 0.5 + 0.008);
-    leafPivot.add(pin);
+      const pin = new THREE.Mesh(pinGeo, ironMat);
+      pin.position.set(0, hy, plankThick * 0.5 + 0.008);
+      leafPivot.add(pin);
+    }
   }
 
-  // Latch bar & ring handle near center meeting edge
-  const latchGeo = new THREE.BoxGeometry(0.085, 0.022, 0.018);
-  const latch = new THREE.Mesh(latchGeo, ironMat);
-  latch.position.set(dir * (leafW - 0.055), -0.04, plankThick * 0.5 + battenThick + 0.008);
-  leafPivot.add(latch);
-  disposables.push(latchGeo);
+  // Latch bar near center meeting edge (ground floor / close-up detail)
+  if (detailed) {
+    const latchGeo = new THREE.BoxGeometry(0.085, 0.022, 0.018);
+    const latch = new THREE.Mesh(latchGeo, ironMat);
+    latch.position.set(dir * (leafW - 0.055), -0.04, plankThick * 0.5 + battenThick + 0.008);
+    leafPivot.add(latch);
+    disposables.push(latchGeo);
+  }
 
   return leafPivot;
 }
@@ -118,6 +121,7 @@ export function buildWindowShutters(spec, matLib, disposables = []) {
     shutterColor = 'teal',
     shutterLeftState = 'ajar',
     shutterRightState = 'wide_open',
+    detailed = true,
     seed = 101,
   } = spec;
 
@@ -139,6 +143,7 @@ export function buildWindowShutters(spec, matLib, disposables = []) {
       side,
       woodMat,
       ironMat,
+      detailed,
       rand,
       disposables,
     });
@@ -164,11 +169,13 @@ export function buildWindowShutters(spec, matLib, disposables = []) {
     } else if (state === 'wide_open') {
       // Folded back flat against the masonry wall beside the window + iron wall hook
       leaf.rotation.y = -dir * (Math.PI - 0.14 - rand() * 0.1);
-      const hookGeo = new THREE.BoxGeometry(0.06, 0.02, 0.05);
-      const hook = new THREE.Mesh(hookGeo, ironMat);
-      hook.position.set(hingeX + side * (leafW * 0.85), -leafH * 0.42, 0.02);
-      group.add(hook);
-      disposables.push(hookGeo);
+      if (detailed) {
+        const hookGeo = new THREE.BoxGeometry(0.06, 0.02, 0.05);
+        const hook = new THREE.Mesh(hookGeo, ironMat);
+        hook.position.set(hingeX + side * (leafW * 0.85), -leafH * 0.42, 0.02);
+        group.add(hook);
+        disposables.push(hookGeo);
+      }
     } else if (state === 'hanging') {
       // Upper hinge sheared off: hangs crooked by lower hinge pin
       leaf.rotation.y = -dir * (1.85 + rand() * 0.55);

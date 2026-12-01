@@ -83,8 +83,8 @@ function buildRoomInterior(w, h, recessDepth, matLib, rand, use3DRoom, disposabl
   roomGroup.add(desk);
   disposables.push(deskGeo);
 
-  // Draped fabric curtain on one or both sides
-  const curtainGeo = new THREE.PlaneGeometry(cavityW * 0.32, cavityH * 0.94, 4, 4);
+  // Draped fabric curtain on one or both sides (lightweight 2x1 pleated plane = 4 tris)
+  const curtainGeo = new THREE.PlaneGeometry(cavityW * 0.32, cavityH * 0.94, 2, 1);
   const cPos = curtainGeo.attributes.position;
   for (let i = 0; i < cPos.count; i++) {
     cPos.setZ(i, Math.sin(cPos.getX(i) * 14) * 0.028);
@@ -100,10 +100,10 @@ function buildRoomInterior(w, h, recessDepth, matLib, rand, use3DRoom, disposabl
   }
   disposables.push(curtainGeo);
 
-  // Warm glowing tungsten ceiling bulb inside 55% of furnished rooms for rich dark/warm depth contrast
+  // Warm glowing tungsten ceiling bulb inside 60% of furnished rooms for rich dark/warm depth contrast
   if (rand() < 0.6) {
-    const cordGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.24, 6);
-    const bulbGeo = new THREE.SphereGeometry(0.07, 8, 8);
+    const cordGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.24, 4, 1, true);
+    const bulbGeo = new THREE.OctahedronGeometry(0.07, 0);
     const cord = new THREE.Mesh(cordGeo, matLib.wroughtIronMat);
     cord.position.set(0, cavityH * 0.5 - 0.05, -recessDepth - 0.65);
     const bulb = new THREE.Mesh(bulbGeo, matLib.interiorLampMat);
@@ -122,27 +122,21 @@ function buildSecurityGrille(w, h, matLib, disposables) {
   const innerW = Math.max(0.32, w - 0.12);
   const innerH = Math.max(0.3, h - 0.12);
 
-  // Horizontal mounting bars + wall-embedded anchor pins
+  // Horizontal mounting bars embedded cleanly into stone reveal jambs
   const hBarGeo = new THREE.BoxGeometry(w + 0.04, 0.026, 0.026);
-  const pinGeo = new THREE.BoxGeometry(0.06, 0.026, 0.08);
-  disposables.push(hBarGeo, pinGeo);
+  disposables.push(hBarGeo);
 
   for (const hy of [-innerH * 0.38, 0, innerH * 0.38]) {
     const bar = new THREE.Mesh(hBarGeo, ironMat);
     bar.position.set(0, hy, gZ);
     bar.castShadow = true;
     grilleGroup.add(bar);
-    for (const sx of [-1, 1]) {
-      const pin = new THREE.Mesh(pinGeo, ironMat);
-      pin.position.set(sx * (w * 0.5 - 0.01), hy, gZ - 0.03);
-      grilleGroup.add(pin);
-    }
   }
 
-  // Vertical forged iron pickets + decorative C-scroll rings
-  const cols = Math.max(3, Math.round(innerW / 0.16));
-  const vBarGeo = new THREE.CylinderGeometry(0.011, 0.011, innerH, 6);
-  const scrollGeo = new THREE.TorusGeometry(0.045, 0.009, 5, 10);
+  // Vertical forged square iron pickets + decorative C-scroll rings
+  const cols = Math.max(3, Math.round(innerW / 0.18));
+  const vBarGeo = new THREE.BoxGeometry(0.02, innerH, 0.02);
+  const scrollGeo = new THREE.TorusGeometry(0.045, 0.009, 3, 6);
   disposables.push(vBarGeo, scrollGeo);
 
   for (let c = 0; c < cols; c++) {
@@ -152,7 +146,7 @@ function buildSecurityGrille(w, h, matLib, disposables) {
     picket.castShadow = true;
     grilleGroup.add(picket);
 
-    if (c < cols - 1) {
+    if (c < cols - 1 && c % 2 === 0) {
       const nextX = -innerW * 0.44 + ((c + 1) / (cols - 1)) * innerW * 0.88;
       const scroll = new THREE.Mesh(scrollGeo, ironMat);
       scroll.position.set((bx + nextX) * 0.5, innerH * 0.2, gZ);
@@ -169,20 +163,17 @@ function buildSplitAcUnit(w, h, matLib, disposables) {
   const acY = -h * 0.28;
 
   // Steel L-brackets bolted into facade wall
-  const vBrkGeo = new THREE.BoxGeometry(0.04, 0.42, 0.04);
   const hBrkGeo = new THREE.BoxGeometry(0.04, 0.04, 0.36);
   const braceGeo = new THREE.BoxGeometry(0.03, 0.03, 0.42);
-  disposables.push(vBrkGeo, hBrkGeo, braceGeo);
+  disposables.push(hBrkGeo, braceGeo);
 
   for (const bx of [-0.26, 0.26]) {
-    const vb = new THREE.Mesh(vBrkGeo, matLib.rustySteelMat);
-    vb.position.set(acX + bx, acY - 0.22, 0.02);
     const hb = new THREE.Mesh(hBrkGeo, matLib.rustySteelMat);
     hb.position.set(acX + bx, acY - 0.24, 0.18);
     const br = new THREE.Mesh(braceGeo, matLib.rustySteelMat);
     br.position.set(acX + bx, acY - 0.34, 0.16);
     br.rotation.x = -0.58;
-    ac.add(vb, hb, br);
+    ac.add(hb, br);
   }
 
   // Condenser chassis + circular fan shroud + front louver grille + insulated coolant conduit
@@ -192,7 +183,7 @@ function buildSplitAcUnit(w, h, matLib, disposables) {
   box.castShadow = true;
   box.receiveShadow = true;
 
-  const fanRingGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.03, 14);
+  const fanRingGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.03, 8);
   fanRingGeo.rotateX(Math.PI / 2);
   const fan = new THREE.Mesh(fanRingGeo, matLib.acGrilleMat);
   fan.position.set(acX - 0.1, acY + 0.03, 0.355);
@@ -208,8 +199,7 @@ function buildSplitAcUnit(w, h, matLib, disposables) {
   const louver = new THREE.Mesh(louverGeo, matLib.acGrilleMat);
   louver.position.set(acX + 0.22, acY + 0.03, 0.35);
 
-  const pipeGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.45, 6);
-  pipeGeo.rotateZ(Math.PI / 2);
+  const pipeGeo = new THREE.BoxGeometry(0.45, 0.04, 0.04);
   const pipe = new THREE.Mesh(pipeGeo, matLib.pipeSteelMat);
   pipe.position.set(acX - 0.48, acY + 0.12, 0.06);
 
@@ -226,9 +216,9 @@ function buildGlassPaneAndShards(paneW, paneH, glassZ, glassState, matLib, rand,
     const shardGeo = new THREE.ConeGeometry(0.08, 0.22, 3);
     disposables.push(shardGeo);
 
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       const shard = new THREE.Mesh(shardGeo, shardMat);
-      const onBottom = i < 3;
+      const onBottom = i < 2;
       shard.position.set(
         (rand() - 0.5) * (paneW * 0.7),
         onBottom ? -paneH * 0.44 : paneH * 0.44,
@@ -239,7 +229,7 @@ function buildGlassPaneAndShards(paneW, paneH, glassZ, glassState, matLib, rand,
       gGroup.add(shard);
     }
     // Broken shards lying flat on sill
-    for (let s = 0; s < 4; s++) {
+    for (let s = 0; s < 2; s++) {
       const flatShard = new THREE.Mesh(shardGeo, shardMat);
       flatShard.position.set((rand() - 0.5) * paneW * 0.65, -paneH * 0.49, glassZ + 0.08 + rand() * 0.08);
       flatShard.rotation.set(Math.PI / 2, rand() * Math.PI, 0);
@@ -307,12 +297,12 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
     return mesh;
   };
 
-  // 1. Deep Dark Recessed Masonry Reveal Box (jambs + head + sloped stone sill)
-  const jThick = 0.065;
+  // 1. Deep Dark Recessed Masonry Reveal Box (revealBucket covers outer 5.5cm jamb; frame overlaps cleanly)
+  const jThick = 0.052;
   if (type === 'round') {
     // Circular oculus stone surround + radial frame
     const outerR = Math.min(w, h) * 0.5;
-    const ringGeo = new THREE.TorusGeometry(outerR - 0.04, 0.075, 10, 22);
+    const ringGeo = new THREE.TorusGeometry(outerR - 0.04, 0.075, 5, 12);
     const ring = new THREE.Mesh(ringGeo, sillMat);
     ring.position.set(0, 0, -0.02);
     ring.castShadow = true;
@@ -320,7 +310,7 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
     group.add(ring);
     disposables.push(ringGeo);
 
-    const woodRingGeo = new THREE.TorusGeometry(outerR - 0.1, 0.042, 8, 20);
+    const woodRingGeo = new THREE.TorusGeometry(outerR - 0.1, 0.042, 4, 12);
     const woodRing = new THREE.Mesh(woodRingGeo, frameMat);
     woodRing.position.set(0, 0, -recessDepth * 0.52);
     group.add(woodRing);
@@ -330,7 +320,7 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
     addBox(outerR * 1.85, 0.045, 0.045, 0, 0, -recessDepth * 0.52, frameMat);
     addBox(0.045, outerR * 1.85, 0.045, 0, 0, -recessDepth * 0.52, frameMat);
 
-    const backDiscGeo = new THREE.CircleGeometry(outerR - 0.08, 18);
+    const backDiscGeo = new THREE.CircleGeometry(outerR - 0.08, 12);
     const backDisc = new THREE.Mesh(backDiscGeo, matLib.interiorRoomDarkMat);
     backDisc.position.set(0, 0, -recessDepth + 0.05);
     const glassDisc = new THREE.Mesh(
@@ -343,17 +333,9 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
     return group;
   }
 
-  // Jamb liners recessed slightly inside wall reveal to avoid coplanar overlap with revealBucket
-  const innerJambDepth = Math.max(0.12, recessDepth - 0.04);
-  const innerJambZ = -recessDepth * 0.5 - 0.02;
-  addBox(jThick, h - 0.02, innerJambDepth, -w * 0.5 + jThick * 0.5 + 0.01, 0, innerJambZ, jambMat);
-  addBox(jThick, h - 0.02, innerJambDepth, w * 0.5 - jThick * 0.5 - 0.01, 0, innerJambZ, jambMat);
-  addBox(w - 0.02, jThick, innerJambDepth, 0, h * 0.5 - jThick * 0.5 - 0.01, innerJambZ, jambMat);
-
-  // Projecting sloped bevelled stone sill (+9cm proud, 8cm thick) + drip undercut
+  // Projecting sloped bevelled stone sill (+9cm proud, 8cm thick)
   if (type !== 'shopfront') {
     addBox(w + 0.22, 0.085, recessDepth + 0.13, 0, -h * 0.5 + 0.02, -recessDepth * 0.5 + 0.055, sillMat, 0.045);
-    addBox(w + 0.16, 0.035, 0.06, 0, -h * 0.5 - 0.03, 0.075, jambMat);
   } else {
     // Shopfront timber stallriser & brass sill
     addBox(w + 0.16, 0.11, recessDepth + 0.1, 0, -h * 0.5 + 0.04, -recessDepth * 0.5 + 0.04, frameMat);
@@ -361,15 +343,15 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
 
   // Lintel or radial Stone Voussoir Arch + Keystone
   if (type === 'arched') {
-    const voussoirs = 9;
+    const voussoirs = 5;
     const archR = w * 0.44;
     const archBaseY = h * 0.5 - w * 0.38;
     for (let i = 0; i < voussoirs; i++) {
-      const a = Math.PI * (0.06 + (i / (voussoirs - 1)) * 0.88);
+      const a = Math.PI * (0.12 + (i / (voussoirs - 1)) * 0.76);
       const isKey = i === Math.floor(voussoirs / 2);
       addBox(
-        isKey ? 0.14 : 0.12,
-        isKey ? 0.19 : 0.155,
+        isKey ? 0.17 : 0.19,
+        isKey ? 0.2 : 0.155,
         recessDepth + 0.03,
         Math.cos(a) * archR,
         archBaseY + Math.sin(a) * (w * 0.31),
@@ -386,9 +368,9 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
 
   // 2. Bricked-Up Old Window Niche
   if (type === 'bricked') {
-    addBox(w - 0.12, h - 0.12, 0.14, 0, 0, -recessDepth * 0.52, matLib.exposedBrickMat);
+    addBox(w - 0.1, h - 0.1, 0.14, 0, 0, -recessDepth * 0.52, matLib.exposedBrickMat);
     // Partial mortar patch & exposed bricks jutting slightly
-    for (let b = 0; b < 4; b++) {
+    for (let b = 0; b < 3; b++) {
       addBox(
         0.22,
         0.1,
@@ -406,9 +388,9 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
   const room = buildRoomInterior(w, h, recessDepth, matLib, rand, use3DRoom, disposables);
   group.add(room);
 
-  // 4. Outer Chamfered Frame & Mullions
+  // 4. Outer Chamfered Frame & Mullions (overlaps revealBucket jThick = 0.055 cleanly with zero gaps)
   const frameZ = -recessDepth * 0.58;
-  const fw = 0.065;
+  const fw = 0.075;
   const innerW = Math.max(0.28, w - jThick * 2);
   const innerH = Math.max(0.28, h - jThick * 2);
 
@@ -454,10 +436,12 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
         disposables.push(geo);
       };
 
-      addSashBar(sw, sh, 0.045, -bayW * 0.5 + sw * 0.5, 0, 0, frameMat);
-      addSashBar(sw, sh, 0.045, bayW * 0.5 - sw * 0.5, 0, 0, frameMat);
-      addSashBar(bayW, sw, 0.045, 0, sh * 0.5 - sw * 0.5, 0, frameMat);
-      addSashBar(bayW, sw, 0.045, 0, -sh * 0.5 + sw * 0.5, 0, frameMat);
+      if (use3DRoom || openSash) {
+        addSashBar(sw, sh, 0.045, -bayW * 0.5 + sw * 0.5, 0, 0, frameMat);
+        addSashBar(sw, sh, 0.045, bayW * 0.5 - sw * 0.5, 0, 0, frameMat);
+        addSashBar(bayW, sw, 0.045, 0, sh * 0.5 - sw * 0.5, 0, frameMat);
+        addSashBar(bayW, sw, 0.045, 0, -sh * 0.5 + sw * 0.5, 0, frameMat);
+      }
 
       // Horizontal & vertical glazing cross-muntins (2-6 panes)
       if (type !== 'narrow') {
@@ -467,8 +451,10 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
         addSashBar(bayW - sw, 0.028, 0.036, 0, 0.08, 0, frameMat);
       }
 
-      // Brass/iron sash latch handle
-      addSashBar(0.022, 0.085, 0.035, bayW * 0.5 - 0.035, -0.06, 0.032, matLib.brassMat || ironMat);
+      // Brass/iron sash latch handle on ground-floor/close-up windows
+      if (use3DRoom) {
+        addSashBar(0.022, 0.085, 0.035, bayW * 0.5 - 0.035, -0.06, 0.032, matLib.brassMat || ironMat);
+      }
 
       // Glass layer inside sash
       sLocal.add(buildGlassPaneAndShards(bayW - sw * 1.5, sh - sw * 1.5, 0, glassState, matLib, rand, disposables));
@@ -483,7 +469,7 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
   if (type === 'roll_window') {
     addBox(w + 0.06, 0.22, 0.22, 0, h * 0.5 - 0.08, -0.06, matLib.pipeSteelMat);
     const dropH = h * (0.45 + rand() * 0.35);
-    const slats = Math.max(4, Math.floor(dropH / 0.1));
+    const slats = Math.max(3, Math.floor(dropH / 0.16));
     for (let s = 0; s < slats; s++) {
       addBox(w - 0.1, dropH / slats - 0.01, 0.028, 0, h * 0.5 - 0.2 - (s + 0.5) * (dropH / slats), -0.08, matLib.rustySteelMat);
     }
@@ -491,10 +477,10 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
 
   if (type === 'boarded') {
     const boardMat = matLib.woodMat;
-    const count = 4;
+    const count = 3;
     for (let b = 0; b < count; b++) {
-      const by = -h * 0.34 + (b / (count - 1)) * h * 0.68;
-      addBox(w + 0.1, 0.13, 0.035, (rand() - 0.5) * 0.04, by, -0.02 + (b % 2) * 0.025, boardMat, 0, 0, (rand() - 0.5) * 0.14);
+      const by = -h * 0.32 + (b / (count - 1)) * h * 0.64;
+      addBox(w + 0.1, 0.15, 0.035, (rand() - 0.5) * 0.04, by, -0.02 + (b % 2) * 0.025, boardMat, 0, 0, (rand() - 0.5) * 0.14);
     }
     // Diagonal brace plank
     addBox(w * 1.05, 0.12, 0.035, 0, 0, 0.025, boardMat, 0, 0, 0.55);
@@ -517,6 +503,7 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
           shutterColor,
           shutterLeftState,
           shutterRightState,
+          detailed: use3DRoom,
           seed,
         },
         matLib,
@@ -539,8 +526,8 @@ export function buildDetailedWindow(spec = {}, matLib, disposables = []) {
   }
 
   if (hasPots) {
-    const potGeo = new THREE.CylinderGeometry(0.1, 0.07, 0.16, 8);
-    const bushGeo = new THREE.DodecahedronGeometry(0.13, 0);
+    const potGeo = new THREE.CylinderGeometry(0.1, 0.07, 0.16, 6);
+    const bushGeo = new THREE.OctahedronGeometry(0.13, 0);
     const pot = new THREE.Mesh(potGeo, matLib.terracottaMat);
     pot.position.set(w * 0.22, -h * 0.5 + 0.14, 0.05);
     pot.castShadow = true;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArmoryStudioView } from './components/ArmoryStudioView';
+import { ArsenalStudioView } from './components/ArsenalStudioView';
 import { CharacterStudioView } from './components/CharacterStudioView';
 import { DevEditorModal } from './components/DevEditorModal';
 import { Minimap } from './components/Minimap';
@@ -25,7 +26,7 @@ import {
   WeaponId,
 } from './weapons/weaponSpec';
 
-type WorkspaceMode = 'arena' | 'studio' | 'armory';
+type WorkspaceMode = 'arena' | 'studio' | 'armory' | 'arsenal';
 type GamePhase = 'loading' | 'title' | 'playing' | 'paused';
 
 const QUICK_ZONES: ZoneId[] = ['T SPAWN', 'MID', 'A SITE', 'B SITE', 'CT SPAWN', 'SEWERS'];
@@ -68,9 +69,11 @@ const INITIAL_PLAYER_WEAPON: PlayerWeaponHudSnapshot = {
 function MapArenaView({
   onOpenStudio,
   onOpenArmory,
+  onOpenArsenal,
 }: {
   onOpenStudio: () => void;
   onOpenArmory: () => void;
+  onOpenArsenal: () => void;
 }) {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<MapEngineHandle | null>(null);
@@ -529,6 +532,13 @@ function MapArenaView({
               >
                 WEAPONS ARMORY
               </button>
+              <button
+                type="button"
+                onClick={onOpenArsenal}
+                className="rounded-sm border border-[#F59E0B]/60 bg-[#251E15]/95 px-4 py-3 text-xs font-semibold tracking-wider text-[#FDE68A] transition-colors hover:bg-[#352A1D] whitespace-nowrap shrink-0"
+              >
+                HEAVY ARSENAL
+              </button>
               <a
                 href="/detail-showroom.html"
                 className="rounded-sm border border-[#D4B483]/40 bg-[#1B1813]/90 px-4 py-3 text-xs font-semibold tracking-wider text-[#D4B483] transition-colors hover:bg-[#2B251D] whitespace-nowrap shrink-0"
@@ -702,6 +712,13 @@ function MapArenaView({
                   className="rounded border border-[#E59A38]/45 bg-[#2A2218] py-1.5 text-center font-semibold text-[#FFD28E] hover:bg-[#3A2E20]"
                 >
                   Weapons Armory →
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenArsenal}
+                  className="rounded border border-[#F59E0B]/45 bg-[#2A2218] py-1.5 text-center font-semibold text-[#FDE68A] hover:bg-[#3A2E20]"
+                >
+                  Heavy Arsenal →
                 </button>
                 <a
                   href="/detail-showroom.html"
@@ -1316,6 +1333,13 @@ function MapArenaView({
               >
                 OPEN WEAPONS ARMORY
               </button>
+              <button
+                type="button"
+                onClick={onOpenArsenal}
+                className="rounded-sm border border-[#F59E0B]/45 bg-[#2A2218] px-4 py-2 text-sm font-semibold text-[#FDE68A] hover:bg-[#3A2E20]"
+              >
+                OPEN HEAVY ARSENAL & GEAR
+              </button>
               <a
                 href="/detail-showroom.html"
                 className="rounded-sm border border-[#D4B483]/35 bg-[#231E18] px-4 py-2 text-center text-sm font-semibold text-[#D4B483] hover:bg-[#312A21]"
@@ -1425,6 +1449,7 @@ export default function App() {
       const mode = new URLSearchParams(window.location.search).get('mode');
       if (mode === 'studio') return 'studio';
       if (mode === 'armory') return 'armory';
+      if (mode === 'arsenal') return 'arsenal';
     }
     return 'arena';
   });
@@ -1437,10 +1462,15 @@ export default function App() {
     return <ArmoryStudioView onBackToMap={() => setWorkspace('arena')} />;
   }
 
+  if (workspace === 'arsenal') {
+    return <ArsenalStudioView onBackToMap={() => setWorkspace('arena')} />;
+  }
+
   return (
     <MapArenaView
       onOpenStudio={() => setWorkspace('studio')}
       onOpenArmory={() => setWorkspace('armory')}
+      onOpenArsenal={() => setWorkspace('arsenal')}
     />
   );
 }

@@ -1,23 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArmoryViewport } from './components/ArmoryViewport';
-import { ControlDock } from './components/ControlDock';
-import type { ArmoryScene } from './three/ArmoryScene';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import type { ArsenalScene } from '../arsenal/ArsenalScene';
 import {
   ASSET_LIST,
   type AssetId,
   getAssetMeta,
   type RpgPhase,
-} from './three/kinematics';
+} from '../arsenal/kinematics';
+import { ArsenalControlDock } from './ArsenalControlDock';
+import { ArsenalViewport } from './ArsenalViewport';
 
-export default function App() {
-  const sceneRef = useRef<ArmoryScene | null>(null);
+export interface ArsenalStudioViewProps {
+  onBackToMap?: () => void;
+}
 
+export const ArsenalStudioView: React.FC<ArsenalStudioViewProps> = ({
+  onBackToMap,
+}) => {
+  const sceneRef = useRef<ArsenalScene | null>(null);
   const [selectedAsset, setSelectedAsset] = useState<AssetId>('all');
   const [explodeAmount, setExplodeAmount] = useState(0);
   const [autoRotate, setAutoRotate] = useState(false);
   const [muted, setMuted] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-
   const [rpgPhase, setRpgPhase] = useState<RpgPhase>('idle');
   const [minigunFiring, setMinigunFiring] = useState(false);
   const [minigunSpinning, setMinigunSpinning] = useState(false);
@@ -49,20 +54,26 @@ export default function App() {
     [],
   );
 
-  // Keyboard shortcuts: 1-6 switch models, H toggles panel, Space fires
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
+      ) {
         return;
       }
-
       if (e.key >= '1' && e.key <= '6') {
         const idx = Number(e.key) - 1;
         if (ASSET_LIST[idx]) {
           handleSelectAsset(ASSET_LIST[idx].id);
         }
-      } else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') {
+      } else if (
+        e.key === 'h' ||
+        e.key === 'H' ||
+        e.key === 'р' ||
+        e.key === 'Р'
+      ) {
         setCollapsed((c) => !c);
       } else if (e.code === 'Space') {
         e.preventDefault();
@@ -71,11 +82,13 @@ export default function App() {
         } else {
           sceneRef.current?.fireRpg();
         }
+      } else if (e.key === 'Escape' && onBackToMap) {
+        onBackToMap();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedAsset, handleSelectAsset]);
+  }, [selectedAsset, handleSelectAsset, onBackToMap]);
 
   return (
     <main
@@ -83,10 +96,9 @@ export default function App() {
       data-rpg-phase={rpgPhase}
       data-minigun-firing={String(minigunFiring)}
       data-minigun-spinning={String(minigunSpinning)}
-      className="relative w-screen h-screen overflow-hidden bg-[#11151c] text-slate-100 select-none"
+      className="relative h-screen w-screen overflow-hidden bg-[#11151c] text-slate-100 select-none"
     >
-      {/* Full-bleed unobstructed 3D viewport */}
-      <ArmoryViewport
+      <ArsenalViewport
         selectedAsset={selectedAsset}
         explodeAmount={explodeAmount}
         autoRotate={autoRotate}
@@ -97,24 +109,37 @@ export default function App() {
         sceneRef={sceneRef}
       />
 
-      {/* Minimal Top-Left Header Badge (zero pills, zero telemetry clutter) */}
-      <header className="pointer-events-none fixed top-4 left-4 z-10 max-w-xl rounded-xl bg-[#0e1116]/75 px-3.5 py-2.5">
-        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
-          {currentMeta.title}
-        </h1>
-        <p className="mt-0.5 text-xs sm:text-sm text-slate-300">
-          <span>{currentMeta.subtitle}</span>
-          <span className="whitespace-nowrap">
-            <span className="mx-2 text-slate-500" aria-hidden="true">
-              ·
-            </span>
-            <span className="text-slate-400">{currentMeta.partsLabel}</span>
-          </span>
-        </p>
-      </header>
+      {/* Top-Left Back Button + Minimal Header Badge */}
+      <div className="pointer-events-none fixed top-4 left-4 z-10 flex flex-wrap items-start gap-2.5">
+        {onBackToMap && (
+          <button
+            type="button"
+            onClick={onBackToMap}
+            className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-[#0e1116]/90 px-3 py-2 text-xs font-semibold text-slate-100 transition-colors hover:border-amber-400/60 hover:text-amber-300 shrink-0"
+            title="Вернуться на карту Mirage Sector (Esc)"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Map Arena</span>
+          </button>
+        )}
 
-      {/* Unified Collapsible Bottom Control Dock */}
-      <ControlDock
+        <header className="max-w-xl rounded-xl border border-white/10 bg-[#0e1116]/85 px-3.5 py-2">
+          <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
+            {currentMeta.title}
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-300 sm:text-sm">
+            <span>{currentMeta.subtitle}</span>
+            <span className="whitespace-nowrap">
+              <span className="mx-2 text-slate-500" aria-hidden="true">
+                ·
+              </span>
+              <span className="text-slate-400">{currentMeta.partsLabel}</span>
+            </span>
+          </p>
+        </header>
+      </div>
+
+      <ArsenalControlDock
         selectedAsset={selectedAsset}
         onSelectAsset={handleSelectAsset}
         rpgPhase={rpgPhase}
@@ -132,4 +157,4 @@ export default function App() {
       />
     </main>
   );
-}
+};

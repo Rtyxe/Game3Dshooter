@@ -83,7 +83,7 @@ function detectSoftwareWebGL(): boolean {
   }
 }
 
-export class ArmoryScene {
+export class ArsenalScene {
   private container: HTMLElement;
   private callbacks: SceneCallbacks;
   private isSoftwareGl: boolean;
